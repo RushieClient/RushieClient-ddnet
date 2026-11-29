@@ -30,6 +30,7 @@ jobs:
           libavcodec-dev \
           libavformat-dev \
           libavutil-dev \
+          libcurl4-openssl-dev \
           libfreetype6-dev \
           libglew-dev \
           libmariadb-dev \
