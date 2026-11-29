@@ -27,6 +27,8 @@
 #include <engine/shared/serverinfo.h>
 #include <engine/storage.h>
 
+#include <game/client/components/rclient/external/ddnet-custom-clients/custom_clients_ids.h>
+
 #include <algorithm>
 #include <map>
 #include <set>
@@ -413,6 +415,15 @@ bool CServerBrowser::SortCompareNumFriends(int Index1, int Index2) const
 		return pIndex1->m_Info.m_FriendNum > pIndex2->m_Info.m_FriendNum;
 }
 
+bool CServerBrowser::SortCompareNumRClients(int Index1, int Index2) const
+{
+	const int Count1 = m_vpServerlist[Index1]->m_Info.m_RClientNum;
+	const int Count2 = m_vpServerlist[Index2]->m_Info.m_RClientNum;
+	if(Count1 == Count2)
+		return SortCompareNumPlayers(Index1, Index2);
+	return Count1 > Count2;
+}
+
 bool CServerBrowser::SortCompareNumPlayersAndPing(int Index1, int Index2) const
 {
 	CServerEntry *pIndex1 = m_vpServerlist[Index1];
@@ -608,6 +619,10 @@ void CServerBrowser::Filter()
 		}
 
 		UpdateServerFriends(&Info);
+		UpdateServerRClients(&Info);
+
+		if(g_Config.m_RcFilterRClient && Info.m_RClientNum == 0)
+			Filtered = true;
 
 		if(!Filtered)
 		{
@@ -650,6 +665,7 @@ int CServerBrowser::SortHash() const
 	i |= g_Config.m_BrFilterConnectingPlayers << 15;
 	i |= g_Config.m_BrFilterLogin << 16;
 	i |= g_Config.m_RcFilterOnlyEmptyServers << 17;
+	i |= g_Config.m_RcFilterRClient << 18;
 	return i;
 }
 
@@ -675,6 +691,8 @@ void CServerBrowser::Sort()
 		std::stable_sort(m_vSortedServerlist.begin(), m_vSortedServerlist.end(), CSortWrap(this, &CServerBrowser::SortCompareMap));
 	else if(g_Config.m_BrSort == IServerBrowser::SORT_NUMFRIENDS)
 		std::stable_sort(m_vSortedServerlist.begin(), m_vSortedServerlist.end(), CSortWrap(this, &CServerBrowser::SortCompareNumFriends));
+	else if(g_Config.m_BrSort == IServerBrowser::SORT_NUMRCLIENTS)
+		std::stable_sort(m_vSortedServerlist.begin(), m_vSortedServerlist.end(), CSortWrap(this, &CServerBrowser::SortCompareNumRClients));
 	else if(g_Config.m_BrSort == IServerBrowser::SORT_NUMPLAYERS)
 		std::stable_sort(m_vSortedServerlist.begin(), m_vSortedServerlist.end(), CSortWrap(this, &CServerBrowser::SortCompareNumPlayers));
 	else if(g_Config.m_BrSort == IServerBrowser::SORT_GAMETYPE)
@@ -1680,6 +1698,20 @@ void CServerBrowser::UpdateServerFriends(CServerInfo *pInfo) const
 		pInfo->m_FriendState = std::max(pInfo->m_FriendState, Client.m_FriendState);
 		if(Client.m_FriendState != IFriends::FRIEND_NO)
 			pInfo->m_FriendNum++;
+	}
+}
+
+void CServerBrowser::UpdateServerRClients(CServerInfo *pInfo) const
+{
+	pInfo->m_RClientNum = 0;
+	if(!g_Config.m_RcCustomClientsCollectClientType)
+		return;
+
+	for(const auto &Client : pInfo->m_vClients)
+	{
+		if(Client.m_CustomSkinColors &&
+			MACRO_IS_SKIN_COLOR_CCID(Client.m_CustomSkinColorBody, Client.m_CustomSkinColorFeet, CCID_COLOR_BODY_RUSHIECLIENT, CCID_COLOR_FEET_RUSHIECLIENT))
+			pInfo->m_RClientNum++;
 	}
 }
 

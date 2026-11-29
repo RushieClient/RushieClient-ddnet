@@ -11,11 +11,14 @@
 #include <engine/font_icons.h>
 #include <engine/friends.h>
 #include <engine/gfx/image_manipulation.h>
+#include <engine/graphics.h>
 #include <engine/keys.h>
 #include <engine/serverbrowser.h>
 #include <engine/shared/config.h>
 #include <engine/shared/localization.h>
 #include <engine/textrender.h>
+
+#include <generated/client_data.h>
 
 #include <game/client/animstate.h>
 #include <game/client/components/countryflags.h>
@@ -90,6 +93,7 @@ void CMenus::RenderServerbrowserServerList(CUIRect View, bool &WasListboxItemAct
 		COL_NAME,
 		COL_GAMETYPE,
 		COL_MAP,
+		COL_RCLIENT,
 		COL_FRIENDS,
 		COL_PLAYERS,
 		COL_PING,
@@ -125,6 +129,7 @@ void CMenus::RenderServerbrowserServerList(CUIRect View, bool &WasListboxItemAct
 		{COL_NAME, IServerBrowser::SORT_NAME, Localizable("Name"), 0, 50.0f, {0}},
 		{COL_GAMETYPE, IServerBrowser::SORT_GAMETYPE, Localizable("Type"), 1, 50.0f, {0}},
 		{COL_MAP, IServerBrowser::SORT_MAP, Localizable("Map"), 1, 120.0f + (Headers.w - 480) / 8, {0}},
+		{COL_RCLIENT, IServerBrowser::SORT_NUMRCLIENTS, "", 1, ClickableIconSpace, {0}},
 		{COL_FRIENDS, IServerBrowser::SORT_NUMFRIENDS, "", 1, ClickableIconSpace, {0}},
 		{COL_PLAYERS, IServerBrowser::SORT_NUMPLAYERS, Localizable("Players"), 1, 60.0f, {0}},
 		{-1, -1, "", 1, 4.0f, {0}},
@@ -183,7 +188,15 @@ void CMenus::RenderServerbrowserServerList(CUIRect View, bool &WasListboxItemAct
 			}
 		}
 
-		if(Col.m_Id == COL_FRIENDS)
+		if(Col.m_Id == COL_RCLIENT)
+		{
+			Graphics()->TextureSet(g_pData->m_aImages[IMAGE_RCRUSHIEICON].m_Id);
+			Graphics()->QuadsBegin();
+			IGraphics::CQuadItem Quad(Col.m_Rect.x + Col.m_Rect.w / 2.0f, Col.m_Rect.y + Col.m_Rect.h / 2.0f, 14.0f, 14.0f);
+			Graphics()->QuadsDraw(&Quad, 1);
+			Graphics()->QuadsEnd();
+		}
+		else if(Col.m_Id == COL_FRIENDS)
 		{
 			TextRender()->SetFontPreset(EFontPreset::ICON_FONT);
 			TextRender()->SetRenderFlags(ETextRenderFlags::TEXT_RENDER_FLAG_ONLY_ADVANCE_WIDTH | ETextRenderFlags::TEXT_RENDER_FLAG_NO_X_BEARING | ETextRenderFlags::TEXT_RENDER_FLAG_NO_Y_BEARING | ETextRenderFlags::TEXT_RENDER_FLAG_NO_PIXEL_ALIGNMENT | ETextRenderFlags::TEXT_RENDER_FLAG_NO_OVERSIZE);
@@ -431,6 +444,25 @@ void CMenus::RenderServerbrowserServerList(CUIRect View, bool &WasListboxItemAct
 					});
 				if(!Printed)
 					Ui()->DoLabelStreamed(*pUiElement->Rect(UI_ELEM_MAP_1), &Button, pItem->m_aMap, FontSize, TEXTALIGN_ML, Props);
+			}
+			else if(Id == COL_RCLIENT)
+			{
+				if(pItem->m_RClientNum > 0)
+				{
+					Graphics()->TextureSet(g_pData->m_aImages[IMAGE_RCRUSHIEICON].m_Id);
+					Graphics()->QuadsBegin();
+					IGraphics::CQuadItem Quad(Button.x + Button.w / 2.0f, Button.y + Button.h / 2.0f, 14.0f, 14.0f);
+					Graphics()->QuadsDraw(&Quad, 1);
+					Graphics()->QuadsEnd();
+
+					if(pItem->m_RClientNum > 1)
+					{
+						str_format(aTemp, sizeof(aTemp), "%d", pItem->m_RClientNum);
+						TextRender()->TextColor(0.78f, 0.94f, 1.0f, 1.0f);
+						Ui()->DoLabel(&Button, aTemp, 9.0f, TEXTALIGN_MC);
+						TextRender()->TextColor(TextRender()->DefaultTextColor());
+					}
+				}
 			}
 			else if(Id == COL_FRIENDS)
 			{
@@ -740,6 +772,10 @@ void CMenus::RenderServerbrowserFilters(CUIRect View)
 		g_Config.m_BrFilterFriends ^= 1;
 
 	View.HSplitTop(RowHeight, &Button, &View);
+	if(DoButton_CheckBox(&g_Config.m_RcFilterRClient, RCLocalize("Has RClient players", "RClient"), g_Config.m_RcFilterRClient, &Button))
+		g_Config.m_RcFilterRClient ^= 1;
+
+	View.HSplitTop(RowHeight, &Button, &View);
 	if(DoButton_CheckBox(&g_Config.m_BrFilterPw, Localize("No password"), g_Config.m_BrFilterPw, &Button))
 		g_Config.m_BrFilterPw ^= 1;
 
@@ -877,6 +913,7 @@ void CMenus::ResetServerbrowserFilters()
 	g_Config.m_BrFilterEmpty = 0;
 	g_Config.m_BrFilterSpectators = 0;
 	g_Config.m_BrFilterFriends = 0;
+	g_Config.m_RcFilterRClient = 0;
 	g_Config.m_BrFilterCountry = 0;
 	g_Config.m_BrFilterCountryIndex = DefaultConfig::BrFilterCountryIndex;
 	g_Config.m_BrFilterPw = 0;

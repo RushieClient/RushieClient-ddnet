@@ -100,6 +100,7 @@ public:
 	int m_QuickSearchHit;
 	int m_FriendState;
 	int m_FriendNum;
+	int m_RClientNum;
 
 	int m_MaxClients;
 	int m_NumClients;
@@ -288,6 +289,7 @@ public:
 		SORT_NUMPLAYERS - Sort after how many players there are on the server.
 		SORT_NUMFRIENDS - Sort after how many friends there are on the server.
 		SORT_FAVORITES - Sort by favorite status, number of players and then ping.
+		SORT_NUMRCLIENTS - Sort by number of RClient users.
 	*/
 	enum
 	{
@@ -298,6 +300,7 @@ public:
 		SORT_NUMPLAYERS,
 		SORT_NUMFRIENDS,
 		SORT_FAVORITES,
+		SORT_NUMRCLIENTS,
 	};
 
 	enum

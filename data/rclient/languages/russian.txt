@@ -3,6 +3,10 @@ Dummy
 == Дамми
 
 [RClient]
+Has RClient players
+== Есть игроки с RClient
+
+[RClient]
 Position
 == Позиция
 
