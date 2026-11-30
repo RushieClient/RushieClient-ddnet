@@ -737,7 +737,15 @@ void CGameWorld::CopyWorldClean(CGameWorld *pFrom)
 	// copy and add the new entities
 	for(int Type = 0; Type < NUM_ENTTYPES; Type++)
 	{
-		for(CEntity *pEnt = pFrom->FindLast(Type); pEnt; pEnt = pEnt->TypePrev())
+		CEntity *pLast = pFrom->m_apFirstEntityTypes[Type];
+		if(pLast)
+		{
+			while(pLast->m_pNextTypeEntity)
+			{
+				pLast = pLast->m_pNextTypeEntity;
+			}
+		}
+		for(CEntity *pEnt = pLast; pEnt; pEnt = pEnt->m_pPrevTypeEntity)
 		{
 			CEntity *pCopy = nullptr;
 			if(Type == ENTTYPE_PROJECTILE)
