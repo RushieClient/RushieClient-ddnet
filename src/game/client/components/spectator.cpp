@@ -662,14 +662,15 @@ void CSpectator::SpectateClosest()
 	int ClosestDistance = std::numeric_limits<int>::max();
 	for(int ClientId = 0; ClientId < MAX_CLIENTS; ClientId++)
 	{
-		if(ClientId == SpectatorId || (!Snap.m_aCharacters[ClientId].m_Active && !g_Config.m_RcSpecClosestInSpec) || !Snap.m_apPlayerInfos[ClientId] || Snap.m_apPlayerInfos[ClientId]->m_Team == TEAM_SPECTATORS)
+		if(ClientId == SpectatorId || (!Snap.m_aCharacters[ClientId].m_Active && (!g_Config.m_RcSpecClosestInSpec || !GameClient()->m_aClients[ClientId].m_SpecCharPresent)) || !Snap.m_apPlayerInfos[ClientId] || Snap.m_apPlayerInfos[ClientId]->m_Team == TEAM_SPECTATORS)
 			continue;
 
 		if(Client()->State() != IClient::STATE_DEMOPLAYBACK && ClientId == Snap.m_LocalClientId)
 			continue;
 
 		const CNetObj_Character &MaybeClosestCharacter = Snap.m_aCharacters[ClientId].m_Cur;
-		int Distance = distance(CurPosition, vec2(MaybeClosestCharacter.m_X, MaybeClosestCharacter.m_Y));
+		const vec2 Position = Snap.m_aCharacters[ClientId].m_Active ? vec2(MaybeClosestCharacter.m_X, MaybeClosestCharacter.m_Y) : GameClient()->m_aClients[ClientId].m_SpecChar;
+		int Distance = distance(CurPosition, Position);
 		if(NewSpectatorId == -1 || Distance < ClosestDistance)
 		{
 			NewSpectatorId = ClientId;
