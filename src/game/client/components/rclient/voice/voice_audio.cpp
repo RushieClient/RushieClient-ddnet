@@ -14,6 +14,10 @@
 #include <base/hash.h>
 #include <base/log.h>
 
+#ifdef CONF_RNNOISE
+#include <rnnoise.h>
+#endif
+
 #include <algorithm>
 #include <array>
 #include <cmath>
@@ -408,22 +412,84 @@ void CRCVoiceChat::StartAudioProcessing(bool MicrophoneTest)
 		return;
 	try
 	{
-		livekit::AudioProcessingModule::Options Options;
-		// A monitoring test must not try to cancel the voice being monitored.
-		Options.echo_cancellation = !MicrophoneTest;
-		Options.noise_suppression = true;
-		Options.auto_gain_control = true;
-		Options.high_pass_filter = true;
-		m_pAudioProcessing = std::make_unique<livekit::AudioProcessingModule>(Options);
-		log_trace("voicechat", "microphone processing ready");
+		ConfigureNoiseSuppression(MicrophoneTest, RequestedNoiseSuppression(MicrophoneTest));
 	}
 	catch(const std::exception &Ex)
 	{
 		m_MicFailed = true;
 		SetAudioError(Ex.what());
 		log_warn("voicechat", "microphone processing unavailable: %s", Ex.what());
-		m_pAudioProcessing.reset();
+		ResetAudioProcessing();
 	}
+}
+
+#ifdef CONF_RNNOISE
+void CRCVoiceChat::SRnnoiseDeleter::operator()(DenoiseState *pState) const
+{
+	rnnoise_destroy(pState);
+}
+#endif
+
+CRCVoiceChat::ENoiseSuppression CRCVoiceChat::RequestedNoiseSuppression(bool MicrophoneTest) const
+{
+	if(MicrophoneTest && m_MicrophoneTestBypassNoiseSuppression)
+		return ENoiseSuppression::OFF;
+	return m_RequestedNoiseSuppression;
+}
+
+void CRCVoiceChat::ConfigureNoiseSuppression(bool MicrophoneTest, ENoiseSuppression Requested)
+{
+	m_LastNoiseSuppressionRequest = Requested;
+	const auto MakeApm = [MicrophoneTest](bool NoiseSuppression) {
+		livekit::AudioProcessingModule::Options Options;
+		// A monitoring test must not try to cancel the voice being monitored.
+		Options.echo_cancellation = !MicrophoneTest;
+		Options.noise_suppression = NoiseSuppression;
+		Options.auto_gain_control = true;
+		Options.high_pass_filter = true;
+		return std::make_unique<livekit::AudioProcessingModule>(Options);
+	};
+
+#ifdef CONF_RNNOISE
+	if(Requested == ENoiseSuppression::RNNOISE)
+	{
+		try
+		{
+			std::unique_ptr<DenoiseState, SRnnoiseDeleter> pRnnoise(rnnoise_create(nullptr));
+			if(!pRnnoise)
+				throw std::runtime_error("could not create RNNoise state");
+			m_pAudioProcessing = MakeApm(false);
+			m_pRnnoise = std::move(pRnnoise);
+			m_RnnoiseFrames.store(0, std::memory_order_relaxed);
+			m_ActiveNoiseSuppression = ENoiseSuppression::RNNOISE;
+			return;
+		}
+		catch(const std::exception &Ex)
+		{
+			log_warn("voicechat", "RNNoise unavailable, using WebRTC: %s", Ex.what());
+		}
+	}
+#endif
+	const auto Mode = Requested == ENoiseSuppression::OFF ? ENoiseSuppression::OFF : ENoiseSuppression::WEBRTC;
+	if(m_ActiveNoiseSuppression == Mode)
+		return;
+
+	m_pAudioProcessing = MakeApm(Mode == ENoiseSuppression::WEBRTC);
+#ifdef CONF_RNNOISE
+	m_pRnnoise.reset();
+#endif
+	m_RnnoiseFrames.store(0, std::memory_order_relaxed);
+	m_ActiveNoiseSuppression = Mode;
+}
+
+void CRCVoiceChat::ResetAudioProcessing()
+{
+	m_pAudioProcessing.reset();
+#ifdef CONF_RNNOISE
+	m_pRnnoise.reset();
+#endif
+	m_RnnoiseFrames.store(0, std::memory_order_relaxed);
+	m_ActiveNoiseSuppression = ENoiseSuppression::INACTIVE;
 }
 
 void CRCVoiceChat::StartAudioThread()
@@ -483,7 +549,7 @@ bool CRCVoiceChat::RestoreVoiceDevice(bool Capture)
 		m_MicReady = false;
 		m_PttHeld = false;
 		m_PttTail.Cancel();
-		m_pAudioProcessing.reset();
+		ResetAudioProcessing();
 	}
 	// Device callbacks only publish flags. Stop/init/start must run here,
 	// outside those callbacks and outside the game/render thread.
@@ -531,7 +597,7 @@ bool CRCVoiceChat::RestoreVoiceDevice(bool Capture)
 		if(Capture)
 		{
 			m_MicFailed = true;
-			m_pAudioProcessing.reset();
+			ResetAudioProcessing();
 		}
 		else
 			m_OutputFailed = true;
@@ -581,6 +647,22 @@ void CRCVoiceChat::AudioThread()
 			if(m_MicFailed && m_pAudioProcessing)
 				DisableMicrophone("microphone device stopped or disconnected");
 			RecoverAudioDevices();
+			const bool MicrophoneTest = m_MicrophoneTesting;
+			const ENoiseSuppression Requested = RequestedNoiseSuppression(MicrophoneTest);
+			if(m_pAudioProcessing && Requested != m_LastNoiseSuppressionRequest)
+			{
+				try
+				{
+					const ENoiseSuppression PreviousMode = m_ActiveNoiseSuppression;
+					ConfigureNoiseSuppression(MicrophoneTest, Requested);
+					if(MicrophoneTest && m_ActiveNoiseSuppression != PreviousMode)
+						++m_OutputGeneration;
+				}
+				catch(const std::exception &Ex)
+				{
+					log_warn("voicechat", "could not change microphone noise suppression: %s", Ex.what());
+				}
+			}
 			ma_uint32 OutputFrames, CaptureFrames;
 			bool HaveMicrophone = false;
 			{
@@ -629,6 +711,20 @@ void CRCVoiceChat::AudioThread()
 					if(!m_MicrophoneTesting)
 						m_pAudioProcessing->setStreamDelayMs(m_DeviceDelayMs + int(OutputFrames + CaptureFrames) / 48);
 					m_pAudioProcessing->processStream(Microphone);
+#ifdef CONF_RNNOISE
+					if(m_pRnnoise)
+					{
+						std::array<float, 480> aSamples;
+						auto &Samples = Microphone.data();
+						// RNNoise uses signed 16-bit PCM amplitude in its float API.
+						std::copy(Samples.begin(), Samples.end(), aSamples.begin());
+						rnnoise_process_frame(m_pRnnoise.get(), aSamples.data(), aSamples.data());
+						std::transform(aSamples.begin(), aSamples.end(), Samples.begin(), [](float Sample) {
+							return static_cast<std::int16_t>(std::clamp(Sample, -32768.0f, 32767.0f));
+						});
+						m_RnnoiseFrames.fetch_add(1, std::memory_order_relaxed);
+					}
+#endif
 					if(m_MicrophoneTesting)
 					{
 						ApplyMicGain(Microphone.data().data(), Microphone.data().size(), m_MicGain.load());
@@ -676,7 +772,7 @@ void CRCVoiceChat::DisableMicrophone(const char *pError)
 	m_PttHeld = false;
 	m_PttTail.Cancel();
 	m_MicrophoneTestLevel = 0.0f;
-	m_pAudioProcessing.reset();
+	ResetAudioProcessing();
 	if(m_CaptureInitialized)
 		ma_device_stop(&m_CaptureDevice);
 	std::lock_guard<std::mutex> Lock(m_DeviceBufferLock);

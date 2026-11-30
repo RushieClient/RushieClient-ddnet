@@ -1495,7 +1495,7 @@ void CMenus::RenderSettingsRClientSettings(CUIRect MainView)
 								TabHeightCheckBox(8) + TabHeightRadioMenu(2) + TabHeightLine(2) + MarginSmall,
 								TabHeightLine(3) + TabHeightCheckBox(3),
 								TabHeightLine(3) + TabHeightKeyReader(3),
-								TabHeightLine(9) + MarginSmall + 14.0f,
+								TabHeightLine(11) + TabHeightRadioMenu() + MarginSmall + 14.0f,
 								TabHeightLine(7) + MarginSmall,
 								TabHeightEditBox() + TabHeightCheckBox() + TabHeightLine(3),
 							});
@@ -1607,6 +1607,30 @@ void CMenus::RenderSettingsRClientSettings(CUIRect MainView)
 			Column.HSplitTop(LineSize, &Button, &Column);
 			Ui()->DoScrollbarOption(&g_Config.m_RcVoiceMicVolume, &g_Config.m_RcVoiceMicVolume, &Button, RCLocalize("Microphone volume (%)", "RClient"), 0, 300, &CUi::ms_LinearScrollbarScale, 0);
 			auto &Voice = GameClient()->m_RcVoiceChat;
+#ifdef CONF_RNNOISE
+			static std::vector<CButtonContainer> s_vNoiseSuppressionButtons(2);
+			DoLine_RadioMenu(Column, RCLocalize("Noise suppression", "RClient"), s_vNoiseSuppressionButtons,
+				{"WebRTC", "RNNoise"}, {0, 1}, g_Config.m_RcVoiceNoiseSuppression);
+#endif
+#ifdef CONF_LIVEKIT
+			Column.HSplitTop(LineSize, &Label, &Column);
+			const auto ActiveMode = Voice.ActiveNoiseSuppression();
+			if(ActiveMode != CRCVoiceChat::ENoiseSuppression::INACTIVE)
+			{
+				const char *pActiveMode = "WebRTC";
+				if(ActiveMode == CRCVoiceChat::ENoiseSuppression::RNNOISE)
+					pActiveMode = "RNNoise";
+				else if(ActiveMode == CRCVoiceChat::ENoiseSuppression::OFF)
+					pActiveMode = RCLocalize("Off", "RClient");
+				char aMode[64];
+				str_format(aMode, sizeof(aMode), RCLocalize("Active noise suppression: %s", "RClient"), pActiveMode);
+				Ui()->DoLabel(&Label, aMode, EditBoxFontSize, TEXTALIGN_ML);
+			}
+#ifndef CONF_RNNOISE
+			else
+				Ui()->DoLabel(&Label, RCLocalize("Noise suppression: WebRTC", "RClient"), EditBoxFontSize, TEXTALIGN_ML);
+#endif
+#endif
 			Voice.KeepMicrophoneTestVisible();
 			Column.HSplitTop(MarginSmall, nullptr, &Column);
 			Column.HSplitTop(LineSize, &Button, &Column);
@@ -1627,6 +1651,10 @@ void CMenus::RenderSettingsRClientSettings(CUIRect MainView)
 				static CButtonContainer s_ListenToMicrophone;
 				if(DoButton_CheckBox(&s_ListenToMicrophone, RCLocalize("Listen to yourself", "RClient"), Voice.MicrophoneTestListening(), &Button))
 					Voice.SetMicrophoneTestListening(!Voice.MicrophoneTestListening());
+				Column.HSplitTop(LineSize, &Button, &Column);
+				static CButtonContainer s_BypassNoiseSuppression;
+				if(DoButton_CheckBox(&s_BypassNoiseSuppression, RCLocalize("Bypass noise suppression for comparison", "RClient"), Voice.MicrophoneTestBypassNoiseSuppression(), &Button))
+					Voice.ToggleMicrophoneTestNoiseSuppressionBypass();
 			}
 			Column.HSplitTop(LineSize, &Label, &Column);
 			Ui()->DoLabel(&Label, RCLocalize("Microphone level", "RClient"), FontSize, TEXTALIGN_ML);

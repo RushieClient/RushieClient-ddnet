@@ -66,9 +66,21 @@
 #include <livekit/livekit.h>
 #endif
 
+#ifdef CONF_RNNOISE
+struct DenoiseState;
+#endif
+
 class CRCVoiceChat : public CComponent
 {
 public:
+	enum class ENoiseSuppression
+	{
+		INACTIVE = -1,
+		WEBRTC = 0,
+		RNNOISE = 1,
+		OFF,
+	};
+
 	enum class EPlayerVoiceState
 	{
 		DISCONNECTED,
@@ -237,6 +249,9 @@ private:
 	static void DeviceNotification(const ma_device_notification *pNotification);
 	void StartAudio(const std::string &MicDevice, const std::string &PlayoutDevice);
 	void StartAudioProcessing(bool MicrophoneTest = false);
+	ENoiseSuppression RequestedNoiseSuppression(bool MicrophoneTest) const;
+	void ConfigureNoiseSuppression(bool MicrophoneTest, ENoiseSuppression Requested);
+	void ResetAudioProcessing();
 	void MicrophoneTestThread(const std::string &MicDevice, const std::string &PlayoutDevice);
 	void StartAudioThread();
 	void AudioThread();
@@ -451,12 +466,24 @@ private:
 	int m_PingMs = -1;
 	std::shared_ptr<livekit::AudioSource> m_pMicSource;
 	std::unique_ptr<livekit::AudioProcessingModule> m_pAudioProcessing;
+	std::atomic<ENoiseSuppression> m_RequestedNoiseSuppression{ENoiseSuppression::RNNOISE};
+	std::atomic<ENoiseSuppression> m_ActiveNoiseSuppression{ENoiseSuppression::INACTIVE};
+	std::atomic<unsigned> m_RnnoiseFrames{0};
+	ENoiseSuppression m_LastNoiseSuppressionRequest = ENoiseSuppression::INACTIVE;
+#ifdef CONF_RNNOISE
+	struct SRnnoiseDeleter
+	{
+		void operator()(DenoiseState *pState) const;
+	};
+	std::unique_ptr<DenoiseState, SRnnoiseDeleter> m_pRnnoise;
+#endif
 	std::thread m_AudioThread;
 	std::atomic<bool> m_StopAudio{true};
 	std::atomic<bool> m_MicFailed{false};
 	std::atomic<float> m_MicGain{1.0f};
 	std::atomic<bool> m_MicrophoneTesting{false};
 	std::atomic<bool> m_MicrophoneTestListen{false};
+	std::atomic<bool> m_MicrophoneTestBypassNoiseSuppression{false};
 	std::atomic<float> m_MicrophoneTestLevel{0.0f};
 	float m_MicrophoneTestLastVisible = -1.0f;
 	std::string m_TestMicDevice;
@@ -551,7 +578,10 @@ public:
 	bool MicrophoneTesting() const;
 	bool MicrophoneTestListening() const;
 	void SetMicrophoneTestListening(bool Listen);
+	bool MicrophoneTestBypassNoiseSuppression() const;
+	void ToggleMicrophoneTestNoiseSuppressionBypass();
 	float MicrophoneTestLevel() const;
+	ENoiseSuppression ActiveNoiseSuppression() const;
 	int ClientIdOf(const std::string &Identity) const;
 
 	using SUserSettings = VoiceLogic::SUserSettings;

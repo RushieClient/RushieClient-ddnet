@@ -158,6 +158,7 @@ option(STEAM "Build the Steam release version" ON)
 option(DISCORD "Enable Discord rich presence support" OFF)
 option(DISCORD_DYNAMIC "Enable discovering Discord rich presence libraries at runtime (Linux only)" OFF)
 option(LIVEKIT "Enable LiveKit voice chat support (force-disabled in Debug builds)" ON)
+option(RNNOISE "Build RNNoise microphone noise suppression for LiveKit" ON)
 option(PREFER_BUNDLED_LIBS "Prefer bundled libraries over system libraries" ${AUTO_DEPENDENCIES_DEFAULT})
 option(DEV "Don't generate stuff necessary for packaging, don't strip absolute paths from debug info, enable additional assertions" OFF)
 option(VULKAN "Enable the vulkan backend" ${AUTO_VULKAN_BACKEND})
@@ -2725,6 +2726,36 @@ endif()
 ########################################################################
 
 if(CLIENT)
+  if(LIVEKIT AND RNNOISE)
+    set(RNNOISE_DIR rushie-libs/rnnoise)
+    if(NOT EXISTS "${PROJECT_SOURCE_DIR}/${RNNOISE_DIR}/include/rnnoise.h" OR
+        NOT EXISTS "${PROJECT_SOURCE_DIR}/${RNNOISE_DIR}/src/rnnoise_data.c")
+      message(FATAL_ERROR "RNNoise sources or weights missing from rushie-libs. Update the submodule or configure with -DRNNOISE=OFF.")
+    endif()
+    set(RNNOISE_LICENSE ${RNNOISE_DIR}/COPYING)
+    add_library(rnnoise STATIC EXCLUDE_FROM_ALL
+      ${RNNOISE_DIR}/src/celt_lpc.c
+      ${RNNOISE_DIR}/src/denoise.c
+      ${RNNOISE_DIR}/src/kiss_fft.c
+      ${RNNOISE_DIR}/src/nnet.c
+      ${RNNOISE_DIR}/src/nnet_default.c
+      ${RNNOISE_DIR}/src/parse_lpcnet_weights.c
+      ${RNNOISE_DIR}/src/pitch.c
+      ${RNNOISE_DIR}/src/rnn.c
+      ${RNNOISE_DIR}/src/rnnoise_data.c
+      ${RNNOISE_DIR}/src/rnnoise_tables.c
+    )
+    target_include_directories(rnnoise
+      PUBLIC ${RNNOISE_DIR}/include
+      PRIVATE ${RNNOISE_DIR}/src
+    )
+    set_target_properties(rnnoise PROPERTIES C_STANDARD 11 C_STANDARD_REQUIRED ON)
+    if(MSVC)
+      target_compile_definitions(rnnoise PRIVATE restrict=__restrict)
+    endif()
+    list(APPEND TARGETS_DEP rnnoise)
+  endif()
+
   # Sources
   set_src(STEAMAPI_SRC GLOB_RECURSE src/steam
     # tidy-alphabetical-start
@@ -3210,6 +3241,9 @@ if(CLIENT)
   if(LIVEKIT)
     list(APPEND LIBS_CLIENT livekit-shared)
   endif()
+  if(TARGET rnnoise)
+    list(APPEND LIBS_CLIENT rnnoise)
+  endif()
 
   if(TARGET_OS STREQUAL "windows")
     set(VERSION_EXECUTABLE "${CLIENT_EXECUTABLE}")
@@ -3351,6 +3385,9 @@ if(CLIENT)
 
   if(LIVEKIT)
     target_compile_definitions(game-client PRIVATE CONF_LIVEKIT)
+  endif()
+  if(TARGET rnnoise)
+    target_compile_definitions(game-client PRIVATE CONF_RNNOISE)
   endif()
 
   list(APPEND TARGETS_OWN game-client)
@@ -4070,6 +4107,7 @@ set(CPACK_FILES
   license.txt
   steam_appid.txt
   ${COPY_FILES}
+  ${RNNOISE_LICENSE}
 )
 if(NOT TARGET_OS STREQUAL "emscripten")
   list(APPEND CPACK_FILES storage.cfg)
@@ -4090,6 +4128,9 @@ if(NOT DEV)
   install(DIRECTORY data DESTINATION ${CMAKE_INSTALL_DATAROOTDIR}/ddnet COMPONENT data)
   if(TARGET game-client)
     install(TARGETS game-client DESTINATION ${CMAKE_INSTALL_BINDIR} COMPONENT client)
+    if(TARGET rnnoise)
+      install(FILES ${RNNOISE_LICENSE} DESTINATION ${CMAKE_INSTALL_DATAROOTDIR}/doc/ddnet RENAME rnnoise-COPYING COMPONENT client)
+    endif()
   endif()
   if(STEAMAPI_KIND STREQUAL SHARED)
     install(TARGETS ${TARGET_STEAMAPI} DESTINATION ${CMAKE_INSTALL_LIBDIR}/ddnet COMPONENT client)
@@ -4139,6 +4180,10 @@ if(CLIENT AND DMGBUILD_FOUND)
   endif()
 
   set(DMG_TMPDIR pack_${CPACK_PACKAGE_FILE_NAME}_dmg)
+  if(TARGET rnnoise)
+    set(DMG_RNNOISE_LICENSE_COMMAND
+      COMMAND ${CMAKE_COMMAND} -E copy ${PROJECT_SOURCE_DIR}/${RNNOISE_LICENSE} ${DMG_TMPDIR}/${CLIENT_EXECUTABLE}.app/Contents/Resources/rnnoise-COPYING)
+  endif()
   set(DMG_MKDIRS
     # tidy-alphabetical-start
     ${CLIENT_EXECUTABLE}.app
@@ -4258,6 +4303,7 @@ if(CLIENT AND DMGBUILD_FOUND)
 
     # CLIENT
     COMMAND ${CMAKE_COMMAND} -E copy_directory ${PROJECT_SOURCE_DIR}/data ${DMG_TMPDIR}/${CLIENT_EXECUTABLE}.app/Contents/Resources/data
+    ${DMG_RNNOISE_LICENSE_COMMAND}
     COMMAND ${CMAKE_COMMAND} -E copy ${PROJECT_SOURCE_DIR}/other/icons/${CLIENT_EXECUTABLE}.icns ${DMG_TMPDIR}/${CLIENT_EXECUTABLE}.app/Contents/Resources/
     COMMAND ${CMAKE_COMMAND} -E copy bundle/client/Info.plist ${PROJECT_SOURCE_DIR}/other/bundle/client/PkgInfo ${DMG_TMPDIR}/${CLIENT_EXECUTABLE}.app/Contents/
     COMMAND ${CMAKE_COMMAND} -E copy $<TARGET_FILE:game-client> ${TARGET_TOOLS_FILES} ${DMG_TMPDIR}/${CLIENT_EXECUTABLE}.app/Contents/MacOS/
@@ -4291,6 +4337,7 @@ if(CLIENT AND DMGBUILD_FOUND)
       ${TARGET_STEAMAPI}
       ${PROJECT_BINARY_DIR}/bundle/client/Info.plist
       ${DMG_SERVER_DEPENDS}
+      ${RNNOISE_LICENSE}
       # tidy-alphabetical-start
       data
       other/bundle/client/PkgInfo

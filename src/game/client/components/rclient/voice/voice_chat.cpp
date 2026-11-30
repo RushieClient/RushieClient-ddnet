@@ -149,6 +149,7 @@ void CRCVoiceChat::OnUpdate()
 		return;
 	}
 	OnInit();
+	m_RequestedNoiseSuppression = static_cast<ENoiseSuppression>(g_Config.m_RcVoiceNoiseSuppression);
 	ProcessEvents();
 	if(Deafened() != (g_Config.m_RcVoiceDeafened != 0))
 		SetDeafened(g_Config.m_RcVoiceDeafened != 0);
@@ -826,8 +827,10 @@ void CRCVoiceChat::StartMicrophoneTest()
 	SetLastError("");
 	m_TestMicDevice = g_Config.m_RcVoiceMicDevice;
 	m_TestPlayoutDevice = g_Config.m_RcVoicePlayoutDevice;
+	m_RequestedNoiseSuppression = static_cast<ENoiseSuppression>(g_Config.m_RcVoiceNoiseSuppression);
 	m_MicGain = std::clamp(g_Config.m_RcVoiceMicVolume, 0, 300) / 100.0f;
 	m_MicrophoneTestListen = false;
+	m_MicrophoneTestBypassNoiseSuppression = false;
 	m_MicrophoneTestLevel = 0.0f;
 	m_MicrophoneTestLastVisible = Client()->GlobalTime();
 	m_PttHeld = false;
@@ -897,12 +900,38 @@ void CRCVoiceChat::SetMicrophoneTestListening(bool Listen)
 #endif
 }
 
+bool CRCVoiceChat::MicrophoneTestBypassNoiseSuppression() const
+{
+#ifdef CONF_LIVEKIT
+	return m_MicrophoneTestBypassNoiseSuppression;
+#else
+	return false;
+#endif
+}
+
+void CRCVoiceChat::ToggleMicrophoneTestNoiseSuppressionBypass()
+{
+#ifdef CONF_LIVEKIT
+	if(m_MicrophoneTesting && !m_ResetPending && !m_Cancelled)
+		m_MicrophoneTestBypassNoiseSuppression = !m_MicrophoneTestBypassNoiseSuppression.load();
+#endif
+}
+
 float CRCVoiceChat::MicrophoneTestLevel() const
 {
 #ifdef CONF_LIVEKIT
 	return m_MicrophoneTestLevel;
 #else
 	return 0.0f;
+#endif
+}
+
+CRCVoiceChat::ENoiseSuppression CRCVoiceChat::ActiveNoiseSuppression() const
+{
+#ifdef CONF_LIVEKIT
+	return m_ActiveNoiseSuppression;
+#else
+	return ENoiseSuppression::INACTIVE;
 #endif
 }
 
@@ -984,6 +1013,7 @@ void CRCVoiceChat::ConnectInternal(bool Manual)
 	}
 	m_ConnectPending = false;
 	m_ManualDisconnect = false;
+	m_RequestedNoiseSuppression = static_cast<ENoiseSuppression>(g_Config.m_RcVoiceNoiseSuppression);
 	m_MicGain = std::clamp(g_Config.m_RcVoiceMicVolume, 0, 300) / 100.0f;
 	m_Cancelled = false;
 	m_Connecting = true;
@@ -1194,6 +1224,20 @@ void CRCVoiceChat::ConStatus(IConsole::IResult *pResult, void *pUserData)
 	dbg_msg("voicechat", "mic: ready=%d failed=%d transmitting=%d muted=%d ptt=%d",
 		(int)pSelf->m_MicReady, (int)pSelf->m_MicFailed, (int)pSelf->m_Transmitting,
 		(int)pSelf->m_FullMuted, (int)pSelf->m_PttHeld);
+
+	const auto NoiseModeName = [](ENoiseSuppression Mode) {
+		switch(Mode)
+		{
+		case ENoiseSuppression::WEBRTC: return "WebRTC";
+		case ENoiseSuppression::RNNOISE: return "RNNoise";
+		case ENoiseSuppression::OFF: return "off";
+		case ENoiseSuppression::INACTIVE: return "inactive";
+		}
+		return "unknown";
+	};
+	dbg_msg("voicechat", "noise suppression: requested=%s active=%s rnnoise_frames=%u",
+		NoiseModeName(pSelf->RequestedNoiseSuppression(pSelf->m_MicrophoneTesting)),
+		NoiseModeName(pSelf->ActiveNoiseSuppression()), pSelf->m_RnnoiseFrames.load(std::memory_order_relaxed));
 
 	// Filter settings
 	dbg_msg("voicechat", "mix: distance=%d stereo=%d listener=%s unpositioned=%d%% spectators=%d%% other_teams=%d%% super=%d%% volume=%d%%",
@@ -1710,7 +1754,7 @@ void CRCVoiceChat::ReleaseSession()
 		m_Transmitting = false;
 	}
 	m_pMicSource.reset();
-	m_pAudioProcessing.reset();
+	ResetAudioProcessing();
 	if(m_pRoom)
 		m_pRoom->setDelegate(nullptr);
 	m_pRoom.reset();

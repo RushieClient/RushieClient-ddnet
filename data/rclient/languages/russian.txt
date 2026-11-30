@@ -1078,6 +1078,18 @@ Microphone volume (%)
 == Громкость микрофона (%)
 
 [RClient]
+Noise suppression
+== Шумоподавление
+
+[RClient]
+Active noise suppression: %s
+== Активный шумодав: %s
+
+[RClient]
+Noise suppression: WebRTC
+== Шумоподавление: WebRTC
+
+[RClient]
 Refresh voice devices
 == Обновить список устройств
 
@@ -1410,6 +1422,10 @@ Start microphone test
 [RClient]
 Listen to yourself
 == Слушать себя
+
+[RClient]
+Bypass noise suppression for comparison
+== Отключить шумодав для сравнения
 
 [RClient]
 Microphone level

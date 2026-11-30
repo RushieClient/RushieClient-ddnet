@@ -234,6 +234,7 @@ MACRO_CONFIG_INT(RcVoiceOverlaySharedBackground, rc_voice_overlay_shared_backgro
 MACRO_CONFIG_INT(RcVoiceDeafened, rc_voice_deafened, 0, 0, 1, CFGFLAG_CLIENT, "Temporarily mute all incoming voice without changing volume or player settings")
 MACRO_CONFIG_INT(RcVoiceVolume, rc_voice_volume, 100, 0, 400, CFGFLAG_CLIENT | CFGFLAG_SAVE, "Voice playback volume (%)")
 MACRO_CONFIG_INT(RcVoiceMicVolume, rc_voice_mic_volume, 100, 0, 300, CFGFLAG_CLIENT | CFGFLAG_SAVE, "Microphone volume after voice processing (%)")
+MACRO_CONFIG_INT(RcVoiceNoiseSuppression, rc_voice_noise_suppression, 1, 0, 1, CFGFLAG_CLIENT | CFGFLAG_SAVE, "Microphone noise suppression: 0 - WebRTC, 1 - RNNoise when available")
 MACRO_CONFIG_INT(RcVoicePttReleaseDelay, rc_voice_ptt_release_delay, 200, 0, 1000, CFGFLAG_CLIENT | CFGFLAG_SAVE, "Continue transmitting for this many milliseconds after releasing PTT")
 MACRO_CONFIG_INT(RcVoiceStereoWidth, rc_voice_stereo_width, 100, 0, 200, CFGFLAG_CLIENT | CFGFLAG_SAVE, "Voice stereo width (%, 0 = centered)")
 MACRO_CONFIG_INT(RcVoiceStereoRadius, rc_voice_stereo_radius, 25, 1, 200, CFGFLAG_CLIENT | CFGFLAG_SAVE, "Horizontal distance for full voice pan at 100% stereo width (tiles)")
