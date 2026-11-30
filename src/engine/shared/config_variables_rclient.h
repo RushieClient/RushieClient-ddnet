@@ -224,6 +224,7 @@ MACRO_CONFIG_INT(RcVoiceIndicator, rc_voice_indicator, 1, 0, 1, CFGFLAG_CLIENT |
 MACRO_CONFIG_INT(RcVoiceStatus, rc_voice_show_status, 1, 0, 1, CFGFLAG_CLIENT | CFGFLAG_SAVE, "Show voice connection status and ping next to the voice indicator")
 MACRO_CONFIG_INT(RcVoiceOverlay, rc_voice_overlay, 1, 0, 1, CFGFLAG_CLIENT | CFGFLAG_SAVE, "Show voice participants on the left side of the screen")
 MACRO_CONFIG_INT(RcVoiceOverlayMode, rc_voice_overlay_mode, 0, 0, 1, CFGFLAG_CLIENT | CFGFLAG_SAVE, "Voice overlay: 0 - speaking participants, 1 - connected participants")
+MACRO_CONFIG_INT(RcVoiceOverlayFilter, rc_voice_overlay_filter, 0, 0, 1, CFGFLAG_CLIENT | CFGFLAG_SAVE, "Hide voice overlay participants whose playback is inaudible after mute, volume and distance settings")
 MACRO_CONFIG_INT(RcVoiceOverlayMuted, rc_voice_overlay_muted, 0, 0, 1, CFGFLAG_CLIENT | CFGFLAG_SAVE, "Include muted participants in the voice overlay and color them red")
 MACRO_CONFIG_INT(RcVoiceOverlaySkin, rc_voice_overlay_skin, 1, 0, 1, CFGFLAG_CLIENT | CFGFLAG_SAVE, "Show player skins in the voice overlay")
 MACRO_CONFIG_INT(RcVoiceOverlayDirection, rc_voice_overlay_direction, 1, 0, 1, CFGFLAG_CLIENT | CFGFLAG_SAVE, "Show direction to voice participants, or a circle when their position is unavailable")

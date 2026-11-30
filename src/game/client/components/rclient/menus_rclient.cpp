@@ -1137,8 +1137,6 @@ void CMenus::RenderSettingsRClientSettings(CUIRect MainView)
 	Column.HSplitTop(HeadlineHeight, &Label, &Column);
 	Ui()->DoLabel(&Label, RCLocalize("Nameplates", "RClient"), HeadlineFontSize, TEXTALIGN_MC);
 	Column.HSplitTop(MarginSmall, nullptr, &Column);
-	DoButton_CheckBoxAutoVMarginAndSet(&g_Config.m_RcNamePlatesVoice, RCLocalize("Show voice headphones", "RClient"), &g_Config.m_RcNamePlatesVoice, &Column, LineSize);
-	Column.HSplitTop(MarginSmall, nullptr, &Column);
 
 	{
 		enum
@@ -1492,7 +1490,7 @@ void CMenus::RenderSettingsRClientSettings(CUIRect MainView)
 		const int SubTab = s_aCurVoiceSubTabs[s_CurVoiceTab];
 		// Keep connection and player controls at the same position on every tab.
 		const float MBiggestTab = MarginSmall + std::max({
-								TabHeightCheckBox(6) + TabHeightRadioMenu(2) + TabHeightLine(2) + MarginSmall,
+								TabHeightCheckBox(8) + TabHeightRadioMenu(2) + TabHeightLine(2) + MarginSmall,
 								TabHeightLine(3) + TabHeightCheckBox(3),
 								TabHeightLine(3) + TabHeightKeyReader(3),
 								TabHeightLine(9) + MarginSmall + 14.0f,
@@ -1549,6 +1547,7 @@ void CMenus::RenderSettingsRClientSettings(CUIRect MainView)
 			}
 			else if(SubTab == 1)
 			{
+				DoButton_CheckBoxAutoVMarginAndSet(&g_Config.m_RcNamePlatesVoice, RCLocalize("Show voice headphones in nameplates", "RClient"), &g_Config.m_RcNamePlatesVoice, &Column, LineSize);
 				DoButton_CheckBoxAutoVMarginAndSet(&g_Config.m_RcVoiceIndicator, RCLocalize("Show voice indicator", "RClient"), &g_Config.m_RcVoiceIndicator, &Column, LineSize);
 				if(g_Config.m_RcVoiceIndicator)
 				{
@@ -1564,6 +1563,7 @@ void CMenus::RenderSettingsRClientSettings(CUIRect MainView)
 					static std::vector<CButtonContainer> s_vVoiceOverlayModes(2);
 					DoLine_RadioMenu(Column, RCLocalize("Show players", "RClient"), s_vVoiceOverlayModes,
 						{RCLocalize("Speaking", "RClient"), RCLocalize("Connected", "RClient")}, {0, 1}, g_Config.m_RcVoiceOverlayMode);
+					DoButton_CheckBoxAutoVMarginAndSet(&g_Config.m_RcVoiceOverlayFilter, RCLocalize("Hide inaudible players", "RClient"), &g_Config.m_RcVoiceOverlayFilter, &Column, LineSize);
 					DoButton_CheckBoxAutoVMarginAndSet(&g_Config.m_RcVoiceOverlayMuted, RCLocalize("Show players muted by me", "RClient"), &g_Config.m_RcVoiceOverlayMuted, &Column, LineSize);
 					DoButton_CheckBoxAutoVMarginAndSet(&g_Config.m_RcVoiceOverlaySkin, RCLocalize("Show player skins", "RClient"), &g_Config.m_RcVoiceOverlaySkin, &Column, LineSize);
 					DoButton_CheckBoxAutoVMarginAndSet(&g_Config.m_RcVoiceOverlayDirection, RCLocalize("Show player direction", "RClient"), &g_Config.m_RcVoiceOverlayDirection, &Column, LineSize);

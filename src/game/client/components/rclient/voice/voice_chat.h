@@ -82,7 +82,8 @@ public:
 		std::string m_Identity;
 		std::string m_Name;
 		bool m_Talking = false;
-		int m_MuteReason = 0; // VoiceLogic::EMuteReason, MUTE_NONE means audible
+		bool m_Audible = false; // Playback is enabled and at least one track has nonzero gains.
+		int m_MuteReason = 0; // VoiceLogic::EMuteReason (before distance attenuation).
 		bool m_Speaking = false; // Incoming audio activity, including locally muted voices.
 		std::chrono::steady_clock::time_point m_SpeakingStartedAt;
 		std::chrono::steady_clock::time_point m_LastSoundUntil;

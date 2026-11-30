@@ -416,6 +416,8 @@ void CRCVoiceChat::RenderParticipantsOverlay()
 	}
 	for(const auto &P : m_vParticipants)
 	{
+		if(g_Config.m_RcVoiceOverlayFilter && !P.m_Audible)
+			continue;
 		const int Id = ClientIdOf(P.m_Identity);
 		const std::string Name = DisplayNameOf(P, Id);
 		const auto Settings = UserSettings(Name.c_str());
@@ -2016,6 +2018,7 @@ void CRCVoiceChat::UpdateTalking()
 		const bool WasSpeaking = P.m_Speaking;
 		auto StartedAt = Now;
 		P.m_Talking = false;
+		P.m_Audible = false;
 		P.m_Speaking = false;
 		P.m_MuteReason = VoiceLogic::MUTE_NONE;
 		bool HasTrack = false;
@@ -2033,7 +2036,10 @@ void CRCVoiceChat::UpdateTalking()
 				StartedAt = std::min(StartedAt, Activity.m_SoundStartedAt);
 			}
 			if(Activity.m_MuteReason == VoiceLogic::MUTE_NONE)
+			{
 				AnyAudible = true;
+				P.m_Audible = P.m_Audible || Activity.m_TargetGains != vec2(0.0f, 0.0f);
+			}
 			else if(P.m_MuteReason == VoiceLogic::MUTE_NONE)
 				P.m_MuteReason = Activity.m_MuteReason;
 			if(!Activity.m_Muted && Activity.m_TargetGains != vec2(0.0f, 0.0f) && Now < Activity.m_SoundUntil)
