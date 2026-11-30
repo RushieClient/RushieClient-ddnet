@@ -199,9 +199,9 @@ void CEmoticon::OnRender()
 
 	m_SelectedEmote = -1;
 	m_SelectedEyeEmote = -1;
-	if(length(m_SelectorMouse) > 110.0f)
+	if(length(m_SelectorMouse) > s_InnerOuterMouseBoundaryRadius)
 		m_SelectedEmote = (int)(std::fmod(angle(m_SelectorMouse) + 2 * pi + pi / (int)NUM_EMOTICONS, 2 * pi) / (2 * pi) * (float)NUM_EMOTICONS);
-	else if(length(m_SelectorMouse) > 40.0f)
+	else if(length(m_SelectorMouse) > s_InnerMouseLimitRadius)
 		m_SelectedEyeEmote = (int)(std::fmod(angle(m_SelectorMouse) + 2 * pi + pi / (int)NUM_EMOTES, 2 * pi) / (2 * pi) * (float)NUM_EMOTES);
 
 	if(m_SelectedEmote != -1)
