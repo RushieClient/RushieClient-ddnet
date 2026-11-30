@@ -1456,6 +1456,8 @@ void CMenus::RenderSettingsRClientSettings(CUIRect MainView)
 	Column.HSplitTop(Margin, &Label, &Column);
 	Ui()->DoLabel(&Label, RCLocalize("Full ai vibecoded", "RClient"), Margin, TEXTALIGN_MC);
 	Column.HSplitTop(MarginSmall, nullptr, &Column);
+	DoButton_CheckBoxAutoVMarginAndSet(&g_Config.m_RcVoiceEnable, RCLocalize("Enable voice chat", "RClient"), &g_Config.m_RcVoiceEnable, &Column, LineSize);
+	if(g_Config.m_RcVoiceEnable)
 	{
 		enum
 		{

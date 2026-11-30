@@ -1609,7 +1609,7 @@ CUi::EPopupMenuFunctionResult CScoreboard::CScoreboardPopupContext::Render(void 
 		pScoreboard->Console()->ExecuteLine(aSwapBuf, IConsole::CLIENT_ID_UNSPECIFIED);
 	}
 
-	if(!pPopupContext->m_IsLocal)
+	if(g_Config.m_RcVoiceEnable && !pPopupContext->m_IsLocal)
 	{
 		auto &Voice = pScoreboard->GameClient()->m_RcVoiceChat;
 		const auto Settings = Voice.UserSettings(Client.m_aName);

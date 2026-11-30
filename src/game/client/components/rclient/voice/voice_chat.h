@@ -495,6 +495,7 @@ private:
 	std::atomic<bool> m_PttHeld{false};
 	VoiceLogic::CPttTail m_PttTail;
 	bool m_Initialized = false;
+	void ShutdownRuntime();
 
 	void ApplyMicState();
 	bool PttActive() const;

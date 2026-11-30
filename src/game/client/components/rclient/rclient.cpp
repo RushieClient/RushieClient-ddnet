@@ -1608,7 +1608,7 @@ float CRClient::GetScoreboardHeight(bool IsDefaultRender, bool IsBigger, int Cli
 	ScoreboardHeight += ButtonRows * (ButtonHeight + ItemSpacing * 2.0f);
 	const bool IsLocal = ClientId == GameClient()->m_aLocalIds[0] ||
 			     (Client()->DummyConnected() && ClientId == GameClient()->m_aLocalIds[1]);
-	if(ClientId >= 0 && !IsLocal)
+	if(g_Config.m_RcVoiceEnable && ClientId >= 0 && !IsLocal)
 		ScoreboardHeight += VoiceControlsHeight;
 
 	if(ExtraButtonRows != 0)

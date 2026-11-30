@@ -67,7 +67,7 @@ CRCVoiceChat::~CRCVoiceChat()
 void CRCVoiceChat::OnInit()
 {
 #ifdef CONF_LIVEKIT
-	if(m_Initialized)
+	if(!g_Config.m_RcVoiceEnable || m_Initialized || m_ResetPending)
 		return;
 	try
 	{
@@ -132,6 +132,23 @@ void CRCVoiceChat::OnRelease()
 void CRCVoiceChat::OnUpdate()
 {
 #ifdef CONF_LIVEKIT
+	if(!g_Config.m_RcVoiceEnable)
+	{
+		m_ConnectPending = false;
+		m_ManualDisconnect = false;
+		m_ConnectFailures = 0;
+		m_NextAutoConnect = 0.0f;
+		if(m_Initialized || m_ResetPending || m_Thread.joinable())
+		{
+			// Keep polling asynchronous setup/cleanup before releasing the SDK.
+			m_StopAudio = true;
+			ResetConnection();
+			if(!m_ResetPending)
+				ShutdownRuntime();
+		}
+		return;
+	}
+	OnInit();
 	ProcessEvents();
 	if(Deafened() != (g_Config.m_RcVoiceDeafened != 0))
 		SetDeafened(g_Config.m_RcVoiceDeafened != 0);
@@ -244,6 +261,8 @@ void CRCVoiceChat::OnUpdate()
 void CRCVoiceChat::OnRender()
 {
 #ifdef CONF_LIVEKIT
+	if(!g_Config.m_RcVoiceEnable)
+		return;
 	RenderParticipantsOverlay();
 	RenderStatusHud();
 	RenderDebugHud();
@@ -715,6 +734,13 @@ void CRCVoiceChat::OnShutdown()
 	else
 		ReleaseSession();
 	FinishReset();
+	ShutdownRuntime();
+#endif
+}
+
+#ifdef CONF_LIVEKIT
+void CRCVoiceChat::ShutdownRuntime()
+{
 	if(m_AudioInitialized)
 		ma_context_uninit(&m_AudioContext);
 	m_AudioInitialized = false;
@@ -723,13 +749,13 @@ void CRCVoiceChat::OnShutdown()
 		livekit::shutdown();
 		m_Initialized = false;
 	}
-#endif
 }
+#endif
 
 bool CRCVoiceChat::Connected() const
 {
 #ifdef CONF_LIVEKIT
-	return m_Connected;
+	return g_Config.m_RcVoiceEnable && m_Connected && !m_Cancelled;
 #else
 	return false;
 #endif
@@ -738,7 +764,7 @@ bool CRCVoiceChat::Connected() const
 bool CRCVoiceChat::Connecting() const
 {
 #ifdef CONF_LIVEKIT
-	return m_Connecting || m_ConnectPending;
+	return g_Config.m_RcVoiceEnable && (m_Connecting || m_ConnectPending);
 #else
 	return false;
 #endif
@@ -756,7 +782,7 @@ std::vector<CRCVoiceChat::SParticipant> CRCVoiceChat::Participants() const
 CRCVoiceChat::EPlayerVoiceState CRCVoiceChat::PlayerVoiceState(int ClientId) const
 {
 #ifdef CONF_LIVEKIT
-	if(ClientId < 0 || ClientId >= MAX_CLIENTS || Client()->State() != IClient::STATE_ONLINE ||
+	if(!g_Config.m_RcVoiceEnable || ClientId < 0 || ClientId >= MAX_CLIENTS || Client()->State() != IClient::STATE_ONLINE ||
 		!m_Connected || m_Reconnecting || m_ResetPending || m_Cancelled)
 		return EPlayerVoiceState::DISCONNECTED;
 	if(ClientId == LocalClientId())
@@ -781,6 +807,12 @@ CRCVoiceChat::EPlayerVoiceState CRCVoiceChat::PlayerVoiceState(int ClientId) con
 void CRCVoiceChat::StartMicrophoneTest()
 {
 #ifdef CONF_LIVEKIT
+	if(!g_Config.m_RcVoiceEnable)
+	{
+		SetLastError("enable rc_voice_enable before testing the microphone");
+		return;
+	}
+	OnInit();
 	if(m_MicrophoneTesting || m_Connected || m_Connecting || m_ResetPending || m_ConnectPending || m_Thread.joinable())
 	{
 		SetLastError("disconnect voice and wait for cleanup before testing the microphone");
@@ -882,6 +914,12 @@ void CRCVoiceChat::Connect()
 void CRCVoiceChat::ConnectInternal(bool Manual)
 {
 #ifdef CONF_LIVEKIT
+	if(!g_Config.m_RcVoiceEnable)
+	{
+		SetLastError("enable rc_voice_enable before connecting to voice chat");
+		return;
+	}
+	OnInit();
 	if(Manual)
 	{
 		m_ConnectFailures = 0;
@@ -1018,7 +1056,7 @@ void CRCVoiceChat::ConPtt(IConsole::IResult *pResult, void *pUserData)
 {
 #ifdef CONF_LIVEKIT
 	auto *pSelf = static_cast<CRCVoiceChat *>(pUserData);
-	const bool Allowed = pSelf->Client()->State() == IClient::STATE_ONLINE &&
+	const bool Allowed = g_Config.m_RcVoiceEnable && pSelf->Client()->State() == IClient::STATE_ONLINE &&
 			     !pSelf->GameClient()->m_Menus.IsActive() && !pSelf->GameClient()->m_Chat.IsActive() && !pSelf->GameClient()->m_GameConsole.IsActive();
 	if(!Allowed)
 	{
@@ -1110,6 +1148,11 @@ void CRCVoiceChat::ConStatus(IConsole::IResult *pResult, void *pUserData)
 	const std::string Error = pSelf->LastError();
 
 	dbg_msg("voicechat", "=== voice chat status ===");
+	if(!g_Config.m_RcVoiceEnable)
+	{
+		dbg_msg("voicechat", "voice chat disabled (rc_voice_enable 0)");
+		return;
+	}
 #ifdef CONF_LIVEKIT
 	if(pSelf->m_Connecting && !pSelf->m_ResetPending)
 	{

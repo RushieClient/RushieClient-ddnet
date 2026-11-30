@@ -213,10 +213,11 @@ MACRO_CONFIG_COL(RcHookLinePlayerContinueColor, rc_hook_line_player_continue_col
 MACRO_CONFIG_INT(RcSendSpecPlPos, rc_send_spec_pl_pos, 1, 0, 1, CFGFLAG_CLIENT | CFGFLAG_SAVE, "Send player in spec pos")
 
 // Voice chat
+MACRO_CONFIG_INT(RcVoiceEnable, rc_voice_enable, 0, 0, 1, CFGFLAG_CLIENT | CFGFLAG_SAVE, "Enable voice chat, audio devices and voice indicators")
 MACRO_CONFIG_STR(RcVoiceTokenUrl, rc_voice_token_url, 256, "https://voice.rushie.qzz.io/token", CFGFLAG_CLIENT | CFGFLAG_SAVE, "Voice server token endpoint URL")
 MACRO_CONFIG_INT(RcVoiceRoomMode, rc_voice_room_mode, 0, 0, 1, CFGFLAG_CLIENT | CFGFLAG_SAVE, "Voice room mode (0 - one room per server, 1 - custom room on server)")
 MACRO_CONFIG_STR(RcVoiceRoomName, rc_voice_room_name, 64, "", CFGFLAG_CLIENT | CFGFLAG_SAVE, "Custom voice room name")
-MACRO_CONFIG_INT(RcVoiceAutoConnect, rc_voice_auto_connect, 0, 0, 1, CFGFLAG_CLIENT | CFGFLAG_SAVE, "Auto join voice chat on server connect")
+MACRO_CONFIG_INT(RcVoiceAutoConnect, rc_voice_auto_connect, 1, 0, 1, CFGFLAG_CLIENT | CFGFLAG_SAVE, "Auto join voice chat on server connect when voice chat is enabled")
 MACRO_CONFIG_STR(RcVoiceMicDevice, rc_voice_mic_device, 256, "", CFGFLAG_CLIENT | CFGFLAG_SAVE, "Microphone device id (empty = system default)")
 MACRO_CONFIG_STR(RcVoicePlayoutDevice, rc_voice_playout_device, 256, "", CFGFLAG_CLIENT | CFGFLAG_SAVE, "Speaker device id (empty = system default)")
 MACRO_CONFIG_INT(RcVoiceDebugHud, rc_voice_debug_hud, 0, 0, 1, CFGFLAG_CLIENT | CFGFLAG_SAVE, "Show voice chat debug HUD")
