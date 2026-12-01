@@ -423,6 +423,7 @@ bool CServerBrowserHttp::Parse(json_value *pJson, std::vector<CServerInfo> *pvSe
 	{
 		return true;
 	}
+	vServers.reserve(Servers.u.array.length);
 	for(unsigned int i = 0; i < Servers.u.array.length; i++)
 	{
 		const json_value &Server = Servers[i];
@@ -492,10 +493,10 @@ bool CServerBrowserHttp::Parse(json_value *pJson, std::vector<CServerInfo> *pvSe
 		}
 		if(SetInfo.m_NumAddresses > 0)
 		{
-			vServers.push_back(SetInfo);
+			vServers.push_back(std::move(SetInfo));
 		}
 	}
-	*pvServers = vServers;
+	*pvServers = std::move(vServers);
 	return false;
 }
 

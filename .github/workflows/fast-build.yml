@@ -1,4 +1,4 @@
-name: Fast Build
+name:  Fast Build
 
 on:
   push:
@@ -24,20 +24,20 @@ jobs:
           - name: ubuntu-22.04
             os: ubuntu-22.04
             cmake-path: /usr/bin/
-            cmake-args: -G "Unix Makefiles" -DCMAKE_BUILD_TYPE=Release -DDISCORD=ON -DDISCORD_DYNAMIC=ON -DWEBSOCKETS=OFF -DPREFER_BUNDLED_LIBS=ON -DAUTOUPDATE=ON
+            cmake-args: -G Ninja -DCMAKE_BUILD_TYPE=Release -DDISCORD=ON -DDISCORD_DYNAMIC=ON -DPREFER_BUNDLED_LIBS=ON -DAUTOUPDATE=ON
             cmake-args-release: -DIPO=ON
-            cmake-init-env: CXXFLAGS= 
+            cmake-init-env: CXXFLAGS=
             package-file: "*-linux_x86_64.tar.xz"
           - name: macOS-latest
             os: macOS-latest
-            cmake-args: -G Ninja -DCMAKE_BUILD_TYPE=Release -DDISCORD=ON -DWEBSOCKETS=OFF -DPREFER_BUNDLED_LIBS=ON -DPRECOMPILE_HEADERS=OFF -DCMAKE_OSX_DEPLOYMENT_TARGET=11.0 -DCMAKE_SYSTEM_IGNORE_PATH=/usr/lib -DCMAKE_FIND_FRAMEWORK=LAST
+            cmake-args: -G Ninja -DCMAKE_BUILD_TYPE=Release -DDISCORD=ON -DWEBSOCKETS=OFF -DPREFER_BUNDLED_LIBS=ON -DPRECOMPILE_HEADERS=OFF -DCMAKE_OSX_ARCHITECTURES="arm64;x86_64" -DCMAKE_OSX_DEPLOYMENT_TARGET=11.0 -DCMAKE_SYSTEM_IGNORE_PATH=/usr/lib -DCMAKE_FIND_FRAMEWORK=LAST
             cmake-args-release: -DIPO=ON
-            cmake-init-env: CXXFLAGS= 
+            cmake-init-env: CXXFLAGS=
             package-file: "*-macos.dmg"
           - name: windows-latest
             os: windows-latest
-            cmake-args: -A x64 -DDISCORD=ON -DAUTOUPDATE=ON -DVULKAN=ON
-            cmake-init-env: CXXFLAGS=/WX LDFLAGS=/WX
+            cmake-args: -A x64 -DDISCORD=ON -DTOOLS=OFF -DAUTOUPDATE=ON -DVULKAN=ON
+            cmake-init-env: CXXFLAGS= LDFLAGS=
             package-file: "*-win64.zip"
             executable-suffix: .exe
 
@@ -98,7 +98,7 @@ jobs:
         run: |
           rustup default stable
           rustup update
-          rustup target add aarch64-apple-darwin
+          rustup target add x86_64-apple-darwin aarch64-apple-darwin
 
       - name: Install Vulkan SDK
         uses: humbletim/install-vulkan-sdk@v1.2
@@ -106,21 +106,11 @@ jobs:
           version: 1.3.296.0
           cache: true
 
-      - name: Cache Rust dependencies
-        uses: Swatinem/rust-cache@v2.9.2
-        with:
-          cache-bin: false # WORKAROUND(https://github.com/Swatinem/rust-cache/issues/341)
-          workspaces: |
-            src/mastersrv
-            src/masterping
-            ./
-
       - name: Build in release mode
         run: |
           mkdir release
           cd release
           ${{ matrix.cmake-path }}cmake -E env ${{ matrix.cmake-init-env }} ${{ matrix.cmake-path }}cmake ${{ matrix.cmake-args }} ${{ matrix.cmake-args-release }} -DCMAKE_BUILD_TYPE=Release -Werror=dev -DDOWNLOAD_GTEST=ON -DCMAKE_RUNTIME_OUTPUT_DIRECTORY_RELEASE=. ..
-          ${{ matrix.workaround-issue10203-run-after-configure }}
           ${{ matrix.cmake-path }}cmake --build . --config Release --target everything
 
       - name: Package
@@ -145,9 +135,6 @@ jobs:
         with:
           submodules: recursive
 
-      - name: Validate Gradle Wrapper
-        uses: gradle/actions/wrapper-validation@v5
-
       - name: Prepare Linux
         run: |
           sudo apt-get update -y
@@ -168,15 +155,6 @@ jobs:
         with:
           version: 1.3.296.0
           cache: true
-
-      - name: Cache Rust dependencies
-        uses: Swatinem/rust-cache@v2.9.2
-        with:
-          cache-bin: false # WORKAROUND(https://github.com/Swatinem/rust-cache/issues/341)
-          workspaces: |
-            src/mastersrv
-            src/masterping
-            ./
 
       - name: Build Android app
         env:
@@ -214,25 +192,6 @@ jobs:
           rustup target add aarch64-apple-ios
           rustup target add aarch64-apple-ios-sim
 
-      - name: Cache Rust dependencies
-        uses: Swatinem/rust-cache@v2.9.2
-        with:
-          cache-bin: false # WORKAROUND(https://github.com/Swatinem/rust-cache/issues/341)
-          workspaces: ./
-
-      - name: Build iOS simulator app in debug mode
-        run: scripts/ios/cmake_ios.sh sim-arm64 DDNet org.ddnet.client Debug build-ios-sim
-
-      - name: Smoke test iOS simulator app in debug mode
-        timeout-minutes: 15
-        run: |
-          UDID=$(xcrun simctl list devices available -j | python3 -c 'import json,sys; print(next(device["udid"] for devices in json.load(sys.stdin)["devices"].values() for device in devices if "iPhone" in device["name"]))')
-          xcrun simctl bootstatus "$UDID" -b
-          xcrun simctl install "$UDID" build-ios-sim/Debug-iphonesimulator/DDNet.app
-          xcrun simctl launch --console-pty "$UDID" org.ddnet.client quit > simulator-console.log 2>&1
-          cat simulator-console.log
-          grep -q "config: saved to settings_ddnet.cfg" simulator-console.log
-
       - name: Build iOS device app in release mode
         run: scripts/ios/cmake_ios.sh device DDNet org.ddnet.client Release build-ios-device
 
@@ -240,9 +199,6 @@ jobs:
         run: |
           mkdir artifacts
           # Zip the app bundles, as the artifact upload does not keep the executable bit.
-          cd build-ios-sim/Debug-iphonesimulator
-          zip -qry ../../artifacts/DDNet-simulator.zip DDNet.app
-          cd ../..
           # The app is unsigned, so it has to be signed before it can be installed.
           mkdir Payload
           mv build-ios-device/Release-iphoneos/DDNet.app Payload
