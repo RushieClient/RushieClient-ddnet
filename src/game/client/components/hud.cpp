@@ -2,6 +2,8 @@
 /* If you are missing that file, acquire a complete release at teeworlds.com.                */
 #include "hud.h"
 
+#include "rclient/rclient_include.h"
+
 #include <base/color.h>
 #include <base/time.h>
 
@@ -22,8 +24,6 @@
 #include <game/client/prediction/entities/character.h>
 #include <game/layers.h>
 #include <game/localization.h>
-
-#include "rclient/rclient_include.h"
 
 #include <cmath>
 CHud::CHud()
