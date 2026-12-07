@@ -2759,6 +2759,7 @@ if(CLIENT)
       PRIVATE ${RNNOISE_DIR}/src
     )
     set_target_properties(rnnoise PROPERTIES C_STANDARD 11 C_STANDARD_REQUIRED ON)
+    set_property(TARGET rnnoise PROPERTY C_CLANG_TIDY "")
     if(MSVC)
       target_compile_definitions(rnnoise PRIVATE restrict=__restrict)
     elseif(CMAKE_C_COMPILER_ID MATCHES "Clang")
