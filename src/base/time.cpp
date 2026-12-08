@@ -228,6 +228,11 @@ int str_time(int64_t centisecs, ETimeFormat format, char *buffer, int buffer_siz
 	case ETimeFormat::MINS:
 		return str_format(buffer, buffer_size, "%02" PRId64 ":%02" PRId64, centisecs / min,
 			(centisecs % min) / sec);
+	case ETimeFormat::DAYS_CENTISECS:
+		if(centisecs >= day)
+			return str_format(buffer, buffer_size, "%" PRId64 "d %02" PRId64 ":%02" PRId64 ":%02" PRId64 ".%02" PRId64, centisecs / day,
+				(centisecs % day) / hour, (centisecs % hour) / min, (centisecs % min) / sec, centisecs % sec);
+		[[fallthrough]];
 	case ETimeFormat::HOURS_CENTISECS:
 		if(centisecs >= hour)
 			return str_format(buffer, buffer_size, "%02" PRId64 ":%02" PRId64 ":%02" PRId64 ".%02" PRId64, centisecs / hour,

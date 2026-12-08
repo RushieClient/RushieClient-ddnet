@@ -75,6 +75,7 @@ MACRO_CONFIG_INT(RcShowhudSmallerHud, rc_showhud_smaller_hud, 1, 0, 1, CFGFLAG_C
 MACRO_CONFIG_INT(RcShowhudRampSpeedX, rc_showhud_ramp_speed_x, 1, 0, 1, CFGFLAG_CLIENT | CFGFLAG_SAVE, "Show ramp speed x")
 MACRO_CONFIG_INT(RcShowhudAdvancedDummyActions, rc_showhud_advanced_dummy_actions, 0, 0, 1, CFGFLAG_CLIENT | CFGFLAG_SAVE, "Show advanced ingame HUD (Dummy Actions)")
 MACRO_CONFIG_INT(RcShowhudVotingPercent, rc_showhud_voting_percent, 1, 0, 1, CFGFLAG_CLIENT | CFGFLAG_SAVE, "Show percent in hud")
+MACRO_CONFIG_INT(RcShowhudTimerCentisecs, rc_showhud_timer_centisecs, 0, 0, 1, CFGFLAG_CLIENT | CFGFLAG_SAVE, "Show centisecs in timer")
 
 // Nameplates
 MACRO_CONFIG_INT(RcNamePlatesVoice, rc_nameplates_voice, 1, 0, 1, CFGFLAG_CLIENT | CFGFLAG_SAVE, "Show voice chat headphones in nameplates")

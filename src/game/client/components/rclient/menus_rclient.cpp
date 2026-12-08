@@ -1418,6 +1418,7 @@ void CMenus::RenderSettingsRClientSettings(CUIRect MainView)
 	static int s_HeartSizeHudId = 0;
 	Ui()->DoScrollbarOption(&s_HeartSizeHudId, &g_Config.m_RcSizeOfHeart, &Button, RCLocalize("Heart size", "RClient"), 0, 200, &CUi::ms_LinearScrollbarScale, 0);
 	DoButton_CheckBoxAutoVMarginAndSet(&g_Config.m_RcShowhudVotingPercent, RCLocalize("Show percent in vote", "RClient"), &g_Config.m_RcShowhudVotingPercent, &Column, LineSize);
+	DoButton_CheckBoxAutoVMarginAndSet(&g_Config.m_RcShowhudTimerCentisecs, RCLocalize("Show centiseconds in game timer", "RClient"), &g_Config.m_RcShowhudTimerCentisecs, &Column, LineSize);
 	Column.HSplitTop(LineSize, &Button, &Column);
 	static CButtonContainer s_ReaderButtonHudEditor, s_ClearButtonHudEditor, s_OpenHudEditor;
 	int SOpenRcHudEditor = GameClient()->m_RcHudEditor.IsActive();
