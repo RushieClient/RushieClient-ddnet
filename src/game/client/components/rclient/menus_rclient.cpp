@@ -1457,6 +1457,15 @@ void CMenus::RenderSettingsRClientSettings(CUIRect MainView)
 	Ui()->DoLabel(&Label, RCLocalize("Full ai vibecoded", "RClient"), Margin, TEXTALIGN_MC);
 	Column.HSplitTop(MarginSmall, nullptr, &Column);
 	DoButton_CheckBoxAutoVMarginAndSet(&g_Config.m_RcVoiceEnable, RCLocalize("Enable voice chat", "RClient"), &g_Config.m_RcVoiceEnable, &Column, LineSize);
+	// Keep connection and player controls at the same position on every tab.
+	const float VoiceTabContentHeight = MarginSmall + std::max({
+		TabHeightCheckBox(8) + TabHeightRadioMenu(2) + TabHeightLine(2) + MarginSmall,
+		TabHeightLine(3) + TabHeightCheckBox(3),
+		TabHeightLine(3) + TabHeightKeyReader(3),
+		TabHeightLine(11) + TabHeightRadioMenu() + MarginSmall + 14.0f,
+		TabHeightLine(7) + MarginSmall,
+		TabHeightEditBox() + TabHeightCheckBox() + TabHeightLine(3),
+	});
 	if(g_Config.m_RcVoiceEnable)
 	{
 		enum
@@ -1490,15 +1499,6 @@ void CMenus::RenderSettingsRClientSettings(CUIRect MainView)
 		Column.HSplitTop(MarginSmall, nullptr, &Column);
 
 		const int SubTab = s_aCurVoiceSubTabs[s_CurVoiceTab];
-		// Keep connection and player controls at the same position on every tab.
-		const float MBiggestTab = MarginSmall + std::max({
-								TabHeightCheckBox(8) + TabHeightRadioMenu(2) + TabHeightLine(2) + MarginSmall,
-								TabHeightLine(3) + TabHeightCheckBox(3),
-								TabHeightLine(3) + TabHeightKeyReader(3),
-								TabHeightLine(11) + TabHeightRadioMenu() + MarginSmall + 14.0f,
-								TabHeightLine(7) + MarginSmall,
-								TabHeightEditBox() + TabHeightCheckBox() + TabHeightLine(3),
-							});
 		static std::vector<CRCVoiceChat::SDevice> s_avDevices[2];
 		static CUi::SDropDownState s_aDeviceStates[2];
 		static CScrollRegion s_aDeviceScrollRegions[2];
@@ -1733,8 +1733,8 @@ void CMenus::RenderSettingsRClientSettings(CUIRect MainView)
 			Column.HSplitTop(LineSize, &Label, &Column);
 			Ui()->DoLabel(&Label, RCLocalize("Room changes apply on next voice connection", "RClient"), EditBoxFontSize, TEXTALIGN_ML);
 		}
-		if(MBiggestTab > Column.y - MCurrentY)
-			Column.HSplitTop(MBiggestTab - (Column.y - MCurrentY), nullptr, &Column);
+		if(VoiceTabContentHeight > Column.y - MCurrentY)
+			Column.HSplitTop(VoiceTabContentHeight - (Column.y - MCurrentY), nullptr, &Column);
 
 		CRCVoiceChat &VoiceChat = GameClient()->m_RcVoiceChat;
 		Column.HSplitTop(MarginSmall, nullptr, &Column);
@@ -1743,12 +1743,12 @@ void CMenus::RenderSettingsRClientSettings(CUIRect MainView)
 		if(DoButton_Menu(&s_VoiceUsersButton, RCLocalize("Player volume and mute", "RClient"), 0, &Button))
 			m_VoiceUsersPage = true;
 
+		Column.HSplitTop(LineSize, &Label, &Column);
 		const std::string VoiceError = VoiceChat.LastError();
 		if(!VoiceError.empty())
 		{
 			char aError[128];
 			str_copy(aError, VoiceError.c_str(), 120);
-			Column.HSplitTop(LineSize, &Label, &Column);
 			TextRender()->TextColor(1.0f, 0.55f, 0.55f, 1.0f);
 			Ui()->DoLabel(&Label, aError, EditBoxFontSize, TEXTALIGN_ML);
 			TextRender()->TextColor(1.0f, 1.0f, 1.0f, 1.0f);
@@ -1769,6 +1769,11 @@ void CMenus::RenderSettingsRClientSettings(CUIRect MainView)
 			else
 				VoiceChat.Connect();
 		}
+	}
+	else
+	{
+		// Reserve space for the tab bar, tab content, player button, error, and connect button.
+		Column.HSplitTop(VoiceTabContentHeight + TabHeightLine(4) + MarginSmall * 3.0f, nullptr, &Column);
 	}
 
 	Column.HSplitTop(MarginExtraSmall, nullptr, &Column);
