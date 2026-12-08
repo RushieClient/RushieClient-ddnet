@@ -1881,7 +1881,9 @@ set(EXPECTED_DATA
   rclient/audio/nonactive_wakeup.wv
   rclient/gui_logo.png
   rclient/icons/ascendclient_size.png
+  rclient/icons/bc_fake_icon.png
   rclient/icons/bc_icon.png
+  rclient/icons/bc_light_icon.png
   rclient/icons/chillerbotux_size.png
   rclient/icons/duckicon_size.png
   rclient/icons/kazioicon_size.png

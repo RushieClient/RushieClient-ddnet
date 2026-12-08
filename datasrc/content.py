@@ -270,6 +270,8 @@ image_rc_ascend_icon = Image("rcascendicon", "rclient/icons/ascendclient_size.pn
 image_rc_rushie_icon = Image("rcrushieicon", "rclient/rclient_icon.png")
 image_rc_weapons = Image("rcweapons", "rclient/rcweapons.png")
 image_rc_bc_icon = Image("rcbcicon", "rclient/icons/bc_icon.png")
+image_rc_bc_icon_light = Image("rcbciconlight", "rclient/icons/bc_light_icon.png")
+image_rc_bc_icon_fake = Image("rcbciconfake", "rclient/icons/bc_fake_icon.png")
 
 container.images.Add(image_null)
 container.images.Add(image_game)
@@ -297,6 +299,8 @@ container.images.Add(image_rc_ascend_icon)
 container.images.Add(image_rc_rushie_icon)
 container.images.Add(image_rc_weapons)
 container.images.Add(image_rc_bc_icon)
+container.images.Add(image_rc_bc_icon_light)
+container.images.Add(image_rc_bc_icon_fake)
 
 container.pickups.Add(Pickup("health"))
 container.pickups.Add(Pickup("armor"))

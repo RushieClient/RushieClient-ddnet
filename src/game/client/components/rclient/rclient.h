@@ -109,7 +109,13 @@ class CRClient : public CComponent
 
 	// Fetch bestclient users
 	uint64_t m_LastBCFetchTime = 0;
-	std::vector<int> m_vBcUsers;
+	struct SBestClientUser
+	{
+		int ClientId;
+		bool IsFake;
+		bool IsLight;
+	};
+	std::vector<SBestClientUser> m_vBcUsers;
 	std::shared_ptr<IHttpRequest> m_pRClientBCFetchListTask = nullptr;
 	void FetchRclientBCFetchList();
 	void FinishRclientBCFetchList();

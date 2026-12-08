@@ -909,6 +909,12 @@ void CScoreboard::RenderScoreboard(CUIRect Scoreboard, int Team, int CountStart,
 						case CUSTOM_CLIENT_ID_BESTCLIENT:
 							MTexture = IMAGE_RCBCICON;
 							break;
+						case CUSTOM_CLIENT_ID_BESTCLIENT_FAKE:
+							MTexture = IMAGE_RCBCICONFAKE;
+							break;
+						case CUSTOM_CLIENT_ID_BESTCLIENT_LIGHT:
+							MTexture = IMAGE_RCBCICONLIGHT;
+							break;
 						default:
 							break;
 						}

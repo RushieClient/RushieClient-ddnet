@@ -285,9 +285,9 @@ void CRClient::OnNewSnapshot()
 	SetForcedAspectRatio();
 	if(g_Config.m_RcCustomClientsCollectClientTypeBestClient)
 	{
-		for(int ClientId : m_vBcUsers)
-			if(GameClient()->m_aClients[ClientId].m_CustomClient == 0)
-				GameClient()->m_aClients[ClientId].m_CustomClient = CUSTOM_CLIENT_ID_BESTCLIENT;
+		for(const SBestClientUser User : m_vBcUsers)
+			if(GameClient()->m_aClients[User.ClientId].m_CustomClient == 0)
+				GameClient()->m_aClients[User.ClientId].m_CustomClient = User.IsFake ? CUSTOM_CLIENT_ID_BESTCLIENT_FAKE : User.IsLight ? CUSTOM_CLIENT_ID_BESTCLIENT_LIGHT : CUSTOM_CLIENT_ID_BESTCLIENT;
 	}
 }
 
@@ -2251,7 +2251,21 @@ void CRClient::FinishRclientBCFetchList()
 					{
 						int ClientId = ClientIdVal->u.integer;
 						if(ClientId >= 0 && ClientId < MAX_CLIENTS)
-							m_vBcUsers.push_back(ClientId);
+						{
+							bool IsFake = false;
+							bool IsLight = false;
+							const json_value *ClientFake = json_object_get(CurrentUser, "fake");
+							const json_value *ClientLight = json_object_get(CurrentUser, "light");
+							if(ClientFake && ClientFake->type == json_boolean)
+							{
+								IsFake = ClientFake->u.boolean;
+							}
+							else if(ClientLight && ClientLight->type == json_boolean)
+							{
+								IsLight = ClientLight->u.boolean;
+							}
+							m_vBcUsers.push_back({ClientId, IsFake, IsLight});
+						}
 					}
 				}
 			}

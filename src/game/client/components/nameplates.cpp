@@ -819,6 +819,12 @@ protected:
 			case CUSTOM_CLIENT_ID_BESTCLIENT:
 				m_Texture = g_pData->m_aImages[IMAGE_RCBCICON].m_Id;
 				break;
+			case CUSTOM_CLIENT_ID_BESTCLIENT_FAKE:
+				m_Texture = g_pData->m_aImages[IMAGE_RCBCICONFAKE].m_Id;
+				break;
+			case CUSTOM_CLIENT_ID_BESTCLIENT_LIGHT:
+				m_Texture = g_pData->m_aImages[IMAGE_RCBCICONLIGHT].m_Id;
+				break;
 			default:
 				break;
 			}
