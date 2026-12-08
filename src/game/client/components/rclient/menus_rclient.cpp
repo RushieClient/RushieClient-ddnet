@@ -1460,8 +1460,8 @@ void CMenus::RenderSettingsRClientSettings(CUIRect MainView)
 	// Keep connection and player controls at the same position on every tab.
 	const float VoiceTabContentHeight = MarginSmall + std::max({
 		TabHeightCheckBox(8) + TabHeightRadioMenu(2) + TabHeightLine(2) + MarginSmall,
-		TabHeightLine(3) + TabHeightCheckBox(3),
-		TabHeightLine(3) + TabHeightKeyReader(3),
+		TabHeightLine(4) + TabHeightCheckBox(3) + TabHeightRadioMenu() + TabHeightKeyReader(),
+		TabHeightLine() + TabHeightKeyReader(2),
 		TabHeightLine(11) + TabHeightRadioMenu() + MarginSmall + 14.0f,
 		TabHeightLine(7) + MarginSmall,
 		TabHeightEditBox() + TabHeightCheckBox() + TabHeightLine(3),
@@ -1546,6 +1546,24 @@ void CMenus::RenderSettingsRClientSettings(CUIRect MainView)
 				Ui()->DoScrollbarOption(&g_Config.m_RcVoiceVolume, &g_Config.m_RcVoiceVolume, &Button, RCLocalize("Headphone volume (%)", "RClient"), 0, 400, &CUi::ms_LinearScrollbarScale, 0);
 				DoButton_CheckBoxAutoVMarginAndSet(&g_Config.m_RcVoiceMuted, RCLocalize("Mute my microphone", "RClient"), &g_Config.m_RcVoiceMuted, &Column, LineSize);
 				DoButton_CheckBoxAutoVMarginAndSet(&g_Config.m_RcVoiceDeafened, RCLocalize("Mute headphones", "RClient"), &g_Config.m_RcVoiceDeafened, &Column, LineSize);
+				static std::vector<CButtonContainer> s_vVoiceModes(2);
+				DoLine_RadioMenu(Column, RCLocalize("Microphone mode", "RClient"), s_vVoiceModes,
+					{"PTT", RCLocalize("Voice activation", "RClient")}, {0, 1}, g_Config.m_RcVoiceActivation);
+				if(g_Config.m_RcVoiceActivation)
+				{
+					Column.HSplitTop(TabHeightKeyReader(), nullptr, &Column);
+					Column.HSplitTop(LineSize, &Button, &Column);
+					Ui()->DoScrollbarOption(&g_Config.m_RcVoiceActivationThreshold, &g_Config.m_RcVoiceActivationThreshold, &Button, RCLocalize("Activation threshold", "RClient"), -60, -1, &CUi::ms_LinearScrollbarScale, 0, " dBFS");
+					Ui()->DoToolTip(&g_Config.m_RcVoiceActivationThreshold, &Button, RCLocalize("Lower the threshold to pick up quieter speech. Use the microphone test in Devices to check the level.", "RClient"));
+				}
+				else
+				{
+					static CButtonContainer s_PttBindReader, s_PttBindClearButton;
+					DoLine_KeyReader(Column, s_PttBindReader, s_PttBindClearButton, RCLocalize("Talk (hold)", "RClient"), "+rc_voice_ptt");
+					Column.HSplitTop(LineSize, &Button, &Column);
+					Ui()->DoScrollbarOption(&g_Config.m_RcVoicePttReleaseDelay, &g_Config.m_RcVoicePttReleaseDelay, &Button, RCLocalize("PTT release delay (ms)", "RClient"), 0, 1000, &CUi::ms_LinearScrollbarScale, 0);
+					Ui()->DoToolTip(&g_Config.m_RcVoicePttReleaseDelay, &Button, RCLocalize("Keep sending briefly after releasing the talk key to preserve word endings. 0 disables the delay.", "RClient"));
+				}
 			}
 			else if(SubTab == 1)
 			{
@@ -1578,13 +1596,9 @@ void CMenus::RenderSettingsRClientSettings(CUIRect MainView)
 			}
 			else
 			{
-				static CButtonContainer s_aVoiceBindReaders[3], s_aVoiceBindClearButtons[3];
-				DoLine_KeyReader(Column, s_aVoiceBindReaders[0], s_aVoiceBindClearButtons[0], RCLocalize("Talk (hold)", "RClient"), "+rc_voice_ptt");
-				DoLine_KeyReader(Column, s_aVoiceBindReaders[1], s_aVoiceBindClearButtons[1], RCLocalize("Mic mute", "RClient"), "rc_voice_toggle_mute");
-				DoLine_KeyReader(Column, s_aVoiceBindReaders[2], s_aVoiceBindClearButtons[2], RCLocalize("Incoming voice mute", "RClient"), "rc_voice_toggle_deafen");
-				Column.HSplitTop(LineSize, &Button, &Column);
-				Ui()->DoScrollbarOption(&g_Config.m_RcVoicePttReleaseDelay, &g_Config.m_RcVoicePttReleaseDelay, &Button, RCLocalize("PTT release delay (ms)", "RClient"), 0, 1000, &CUi::ms_LinearScrollbarScale, 0);
-				Ui()->DoToolTip(&g_Config.m_RcVoicePttReleaseDelay, &Button, RCLocalize("Keep sending briefly after releasing the talk key to preserve word endings. 0 disables the delay.", "RClient"));
+				static CButtonContainer s_aVoiceBindReaders[2], s_aVoiceBindClearButtons[2];
+				DoLine_KeyReader(Column, s_aVoiceBindReaders[0], s_aVoiceBindClearButtons[0], RCLocalize("Mic mute", "RClient"), "rc_voice_toggle_mute");
+				DoLine_KeyReader(Column, s_aVoiceBindReaders[1], s_aVoiceBindClearButtons[1], RCLocalize("Incoming voice mute", "RClient"), "rc_voice_toggle_deafen");
 			}
 		}
 		else if(s_CurVoiceTab == VOICE_TAB_DEVICES)
@@ -1664,9 +1678,16 @@ void CMenus::RenderSettingsRClientSettings(CUIRect MainView)
 			const float Peak = Voice.MicrophoneTestLevel();
 			const float Level = Peak > 0.0f ? std::clamp((20.0f * std::log10(Peak) + 60.0f) / 60.0f, 0.0f, 1.0f) : 0.0f;
 			Meter.Margin(2.0f, &Fill);
+			CUIRect Threshold = Fill;
 			Fill.w *= Level;
 			if(Fill.w > 0.0f)
 				Fill.Draw(Peak >= 0.95f ? ColorRGBA(1.0f, 0.3f, 0.3f, 0.9f) : ColorRGBA(0.35f, 0.85f, 0.35f, 0.9f), IGraphics::CORNER_ALL, 2.0f);
+			if(Testing && g_Config.m_RcVoiceActivation)
+			{
+				Threshold.x += (Threshold.w - 2.0f) * (g_Config.m_RcVoiceActivationThreshold + 60.0f) / 60.0f;
+				Threshold.w = 2.0f;
+				Threshold.Draw(ColorRGBA(1.0f, 1.0f, 1.0f, 0.9f), IGraphics::CORNER_NONE, 0.0f);
+			}
 			Column.HSplitTop(LineSize, &Label, &Column);
 			Ui()->DoLabel(&Label, RCLocalize("Local playback only. Use headphones.", "RClient"), EditBoxFontSize, TEXTALIGN_ML);
 		}

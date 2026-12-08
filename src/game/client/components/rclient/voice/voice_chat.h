@@ -308,8 +308,7 @@ private:
 			m_pVoice->m_Reconnecting = Event.state == livekit::ConnectionState::Reconnecting;
 			if(Event.state == livekit::ConnectionState::Reconnecting)
 			{
-				m_pVoice->m_PttHeld = false;
-				m_pVoice->m_PttTail.Cancel();
+				m_pVoice->ResetTransmissionInput();
 				m_pVoice->PushEvent({EEventType::ActiveSpeakers});
 			}
 			if(Event.state == livekit::ConnectionState::Connected)
@@ -321,8 +320,7 @@ private:
 		void onReconnecting(livekit::Room &Room, const livekit::ReconnectingEvent &Event) override
 		{
 			m_pVoice->m_Reconnecting = true;
-			m_pVoice->m_PttHeld = false;
-			m_pVoice->m_PttTail.Cancel();
+			m_pVoice->ResetTransmissionInput();
 			m_pVoice->PushEvent({EEventType::ActiveSpeakers});
 			m_ParticipantsSnapshotted = false;
 		}
@@ -339,8 +337,7 @@ private:
 			m_pVoice->m_Cancelled = true;
 			m_pVoice->m_Connected = false;
 			m_pVoice->m_Reconnecting = false;
-			m_pVoice->m_PttHeld = false;
-			m_pVoice->m_PttTail.Cancel();
+			m_pVoice->ResetTransmissionInput();
 			m_pVoice->PushEvent({EEventType::Disconnected});
 			dbg_msg("voicechat", "disconnected (reason %d)", (int)Event.reason);
 		}
@@ -520,12 +517,20 @@ private:
 	std::atomic<bool> m_FullMuted{false};
 	std::atomic<bool> m_Deafened{false};
 	std::atomic<bool> m_PttHeld{false};
-	VoiceLogic::CPttTail m_PttTail;
+	VoiceLogic::CTransmitTail m_PttTail;
+	std::atomic<int> m_VoiceActivationThreshold{0}; // dBFS, or zero when disabled.
+	VoiceLogic::CTransmitTail m_VoiceActivationTail;
 	bool m_Initialized = false;
 	void ShutdownRuntime();
 
 	void ApplyMicState();
+	void ResetTransmissionInput();
+	void SetVoiceActivationThreshold(int Threshold);
+	void UpdateVoiceActivation(float Peak);
+	bool VoiceInputAllowed() const;
+	bool CanTransmit() const;
 	bool PttActive() const;
+	bool TransmissionRequested(bool VoiceActivation) const;
 	std::string RoomNameFromAddress() const;
 	bool m_ManualDisconnect = false;
 	float m_NextAutoConnect = 0.0f;

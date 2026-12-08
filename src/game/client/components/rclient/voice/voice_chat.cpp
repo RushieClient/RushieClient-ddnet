@@ -123,8 +123,8 @@ void CRCVoiceChat::OnStateChange(int NewState, int OldState)
 void CRCVoiceChat::OnRelease()
 {
 #ifdef CONF_LIVEKIT
-	m_PttHeld = false;
-	m_PttTail.Cancel();
+	m_VoiceActivationThreshold = 0;
+	ResetTransmissionInput();
 	ApplyMicState();
 #endif
 }
@@ -134,6 +134,7 @@ void CRCVoiceChat::OnUpdate()
 #ifdef CONF_LIVEKIT
 	if(!g_Config.m_RcVoiceEnable)
 	{
+		m_VoiceActivationThreshold = 0;
 		m_ConnectPending = false;
 		m_ManualDisconnect = false;
 		m_ConnectFailures = 0;
@@ -167,9 +168,11 @@ void CRCVoiceChat::OnUpdate()
 		SetMuted(g_Config.m_RcVoiceMuted != 0);
 	}
 
-	if(PttActive() && (Client()->State() != IClient::STATE_ONLINE || GameClient()->m_Menus.IsActive() ||
-				  GameClient()->m_Chat.IsActive() || GameClient()->m_GameConsole.IsActive()))
+	const bool InputAllowed = VoiceInputAllowed();
+	if(!InputAllowed && PttActive())
 		OnRelease();
+	const int Threshold = InputAllowed && g_Config.m_RcVoiceActivation ? g_Config.m_RcVoiceActivationThreshold : 0;
+	SetVoiceActivationThreshold(Threshold);
 	// Keep mute/PTT handling responsive during setup, but do not access the
 	// room or launch the metadata worker until Room::connect() has returned.
 	if(m_Connecting)
@@ -833,8 +836,7 @@ void CRCVoiceChat::StartMicrophoneTest()
 	m_MicrophoneTestBypassNoiseSuppression = false;
 	m_MicrophoneTestLevel = 0.0f;
 	m_MicrophoneTestLastVisible = Client()->GlobalTime();
-	m_PttHeld = false;
-	m_PttTail.Cancel();
+	ResetTransmissionInput();
 	m_Cancelled = false;
 	m_MicrophoneTesting = true;
 	m_Connecting = true;
@@ -1086,13 +1088,14 @@ void CRCVoiceChat::ConPtt(IConsole::IResult *pResult, void *pUserData)
 {
 #ifdef CONF_LIVEKIT
 	auto *pSelf = static_cast<CRCVoiceChat *>(pUserData);
-	const bool Allowed = g_Config.m_RcVoiceEnable && pSelf->Client()->State() == IClient::STATE_ONLINE &&
-			     !pSelf->GameClient()->m_Menus.IsActive() && !pSelf->GameClient()->m_Chat.IsActive() && !pSelf->GameClient()->m_GameConsole.IsActive();
-	if(!Allowed)
+	if(g_Config.m_RcVoiceActivation)
+		return;
+	if(!pSelf->VoiceInputAllowed())
 	{
 		pSelf->OnRelease();
 		return;
 	}
+	pSelf->SetVoiceActivationThreshold(0);
 	if(pResult->GetInteger(0) != 0)
 	{
 		pSelf->m_PttTail.Cancel();
@@ -1460,7 +1463,10 @@ void CRCVoiceChat::SetMuted(bool Muted)
 #ifdef CONF_LIVEKIT
 	m_FullMuted = Muted;
 	if(Muted)
+	{
 		m_PttTail.Cancel();
+		m_VoiceActivationTail.Cancel();
+	}
 	ApplyMicState();
 #endif
 }
@@ -1490,7 +1496,7 @@ void CRCVoiceChat::SetDeafened(bool Deafened)
 bool CRCVoiceChat::Transmitting() const
 {
 #ifdef CONF_LIVEKIT
-	return !m_MicrophoneTesting && m_Connected && !m_Reconnecting && m_MicReady && !m_MicFailed && m_Transmitting && PttActive() && !m_FullMuted && !m_Cancelled;
+	return m_Transmitting && CanTransmit() && TransmissionRequested(m_VoiceActivationThreshold != 0);
 #else
 	return false;
 #endif
@@ -1652,6 +1658,47 @@ bool CRCVoiceChat::PttActive() const
 	return m_PttHeld || m_PttTail.Active(VoiceNowMs());
 }
 
+bool CRCVoiceChat::TransmissionRequested(bool VoiceActivation) const
+{
+	return VoiceActivation ? m_VoiceActivationTail.Active(VoiceNowMs()) : PttActive();
+}
+
+bool CRCVoiceChat::VoiceInputAllowed() const
+{
+	return g_Config.m_RcVoiceEnable && Client()->State() == IClient::STATE_ONLINE &&
+	       !GameClient()->m_Menus.IsActive() && !GameClient()->m_Chat.IsActive() && !GameClient()->m_GameConsole.IsActive();
+}
+
+bool CRCVoiceChat::CanTransmit() const
+{
+	return m_Connected && !m_Reconnecting && !m_Cancelled && !m_ResetPending &&
+	       m_MicReady && !m_MicFailed && !m_FullMuted && !m_MicrophoneTesting;
+}
+
+void CRCVoiceChat::ResetTransmissionInput()
+{
+	m_PttHeld = false;
+	m_PttTail.Cancel();
+	m_VoiceActivationTail.Cancel();
+}
+
+void CRCVoiceChat::SetVoiceActivationThreshold(int Threshold)
+{
+	if(m_VoiceActivationThreshold.exchange(Threshold) != Threshold)
+		ResetTransmissionInput();
+}
+
+void CRCVoiceChat::UpdateVoiceActivation(float Peak)
+{
+	const int Threshold = m_VoiceActivationThreshold;
+	if(Threshold == 0 || !CanTransmit() || Peak < std::pow(10.0f, Threshold / 20.0f))
+		return;
+	// Keep sending through short pauses and quiet word endings.
+	m_VoiceActivationTail.Start(VoiceNowMs(), 250);
+	if(!m_Transmitting)
+		ApplyMicState();
+}
+
 void CRCVoiceChat::ApplyMicState()
 {
 	// Cleanup owns the track until FinishReset() reaps its worker.
@@ -1660,7 +1707,8 @@ void CRCVoiceChat::ApplyMicState()
 	std::lock_guard<std::mutex> Lock(m_MicLock);
 	if(!m_pMicTrack)
 		return;
-	const bool Transmit = m_MicReady && !m_MicFailed && m_Connected && !m_Cancelled && !m_Reconnecting && PttActive() && !m_FullMuted;
+	const bool VoiceActivation = m_VoiceActivationThreshold != 0;
+	const bool Transmit = CanTransmit() && TransmissionRequested(VoiceActivation);
 	if(Transmit == m_Transmitting)
 		return;
 	try
@@ -1670,7 +1718,9 @@ void CRCVoiceChat::ApplyMicState()
 		else
 			m_pMicTrack->mute();
 		m_Transmitting = Transmit;
-		++m_MicGeneration;
+		// Keep the capture frame that opened automatic transmission.
+		if(!Transmit || !VoiceActivation)
+			++m_MicGeneration;
 	}
 	catch(const std::exception &Ex)
 	{
@@ -1685,8 +1735,7 @@ void CRCVoiceChat::ApplyMicState()
 void CRCVoiceChat::RequestReset()
 {
 	m_Cancelled = true;
-	m_PttHeld = false;
-	m_PttTail.Cancel();
+	ResetTransmissionInput();
 	m_Connected = false;
 	if(m_pTokenRequest)
 		m_pTokenRequest->Abort();

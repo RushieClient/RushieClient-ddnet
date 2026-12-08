@@ -1340,6 +1340,22 @@ Mute headphones
 == Отключить звук в наушниках
 
 [RClient]
+Microphone mode
+== Режим микрофона
+
+[RClient]
+Voice activation
+== Активация по голосу
+
+[RClient]
+Activation threshold
+== Порог срабатывания
+
+[RClient]
+Lower the threshold to pick up quieter speech. Use the microphone test in Devices to check the level.
+== Снизьте порог, чтобы микрофон срабатывал на тихую речь. Уровень можно проверить тестом микрофона во вкладке «Устройства».
+
+[RClient]
 Show voice indicator
 == Показывать индикатор голоса
 

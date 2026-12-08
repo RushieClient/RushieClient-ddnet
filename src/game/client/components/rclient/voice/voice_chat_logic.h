@@ -44,7 +44,7 @@ namespace VoiceLogic
 	};
 
 	// Transmission tail is separate from the overlay's speech hold time.
-	class CPttTail
+	class CTransmitTail
 	{
 		std::atomic<std::int64_t> m_Until{0};
 

@@ -302,8 +302,7 @@ void CRCVoiceChat::DeviceNotification(const ma_device_notification *pNotificatio
 		{
 			pVoice->m_MicFailed = true;
 			pVoice->m_MicReady = false;
-			pVoice->m_PttHeld = false;
-			pVoice->m_PttTail.Cancel();
+			pVoice->ResetTransmissionInput();
 		}
 		else
 			pVoice->m_OutputFailed = true;
@@ -312,8 +311,7 @@ void CRCVoiceChat::DeviceNotification(const ma_device_notification *pNotificatio
 	{
 		if(pNotification->pDevice->type == ma_device_type_capture)
 		{
-			pVoice->m_PttHeld = false;
-			pVoice->m_PttTail.Cancel();
+			pVoice->ResetTransmissionInput();
 			++pVoice->m_MicGeneration;
 		}
 		else
@@ -547,8 +545,7 @@ bool CRCVoiceChat::RestoreVoiceDevice(bool Capture)
 	if(Capture)
 	{
 		m_MicReady = false;
-		m_PttHeld = false;
-		m_PttTail.Cancel();
+		ResetTransmissionInput();
 		ResetAudioProcessing();
 	}
 	// Device callbacks only publish flags. Stop/init/start must run here,
@@ -622,8 +619,7 @@ void CRCVoiceChat::RecoverAudioDevices()
 	{
 		m_MicFailed = true;
 		m_MicReady = false;
-		m_PttHeld = false;
-		m_PttTail.Cancel();
+		ResetTransmissionInput();
 	}
 	if(m_OutputFailed || (m_OutputFallback && AudioDeviceAvailable(m_SessionPlayoutDevice, false)))
 		RestoreVoiceDevice(false);
@@ -742,10 +738,13 @@ void CRCVoiceChat::AudioThread()
 							}
 						}
 					}
-					else if(Transmitting() && !m_Cancelled && MicGeneration == m_MicGeneration)
+					else if(MicGeneration == m_MicGeneration && (m_VoiceActivationThreshold != 0 || Transmitting()))
 					{
 						ApplyMicGain(Microphone.data().data(), Microphone.data().size(), m_MicGain.load());
-						m_pMicSource->captureFrame(Microphone, 20);
+						if(m_VoiceActivationThreshold != 0)
+							UpdateVoiceActivation(VoiceLogic::MicrophonePeak(Microphone.data().data(), Microphone.data().size()));
+						if(Transmitting() && MicGeneration == m_MicGeneration)
+							m_pMicSource->captureFrame(Microphone, 20);
 					}
 				}
 				catch(const std::exception &Ex)
@@ -769,8 +768,7 @@ void CRCVoiceChat::DisableMicrophone(const char *pError)
 {
 	m_MicFailed = true;
 	m_MicReady = false;
-	m_PttHeld = false;
-	m_PttTail.Cancel();
+	ResetTransmissionInput();
 	m_MicrophoneTestLevel = 0.0f;
 	ResetAudioProcessing();
 	if(m_CaptureInitialized)
