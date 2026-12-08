@@ -2000,7 +2000,7 @@ void CHud::RenderLocalTime(float x)
 	const bool Seconds = g_Config.m_TcShowLocalTimeSeconds; // TClient
 
 	char aTimeStr[16];
-	str_timestamp_format(aTimeStr, sizeof(aTimeStr), Seconds ? "%H:%M.%S" : "%H:%M");
+	str_timestamp_format(aTimeStr, sizeof(aTimeStr), Seconds ? "%H:%M:%S" : "%H:%M");
 	const float Width = std::round(TextRender()->TextBoundingBox(5.0f, aTimeStr).m_W);
 
 	Graphics()->DrawRect(x - (Width + 15.0f), Offset.y, Width + 10.0f, 12.5f, ColorRGBA(0.0f, 0.0f, 0.0f, 0.4f), Offset.y > 0 ? IGraphics::CORNER_ALL : IGraphics::CORNER_B, 3.75f);
