@@ -2102,12 +2102,13 @@ CUi::EPopupMenuFunctionResult CChat::CChatPopupContext::Render(void *pContext, C
 		Container.VSplitLeft(ActionSpacing, nullptr, &Container);
 		Container.VSplitLeft(ActionSize, &Action, &Container);
 
-		if(pUi->DoButton_FontIcon(&pPopupContext->m_MuteAction, FontIcon::BAN, Client.m_Foe, &Action, BUTTONFLAG_LEFT, ActionCorners))
+		const bool IsExactFoe = pChat->GameClient()->Foes()->IsFriend(Client.m_aName, Client.m_aClan, true);
+		if(pUi->DoButton_FontIcon(&pPopupContext->m_MuteAction, FontIcon::BAN, IsExactFoe, &Action, BUTTONFLAG_LEFT, ActionCorners))
 		{
-			if(Client.m_Foe)
-				pChat->GameClient()->Client()->Foes()->RemoveFriend(Client.m_aName, Client.m_aClan);
+			if(IsExactFoe)
+				pChat->GameClient()->Foes()->RemoveFriend(Client.m_aName, Client.m_aClan);
 			else
-				pChat->GameClient()->Client()->Foes()->AddFriend(Client.m_aName, Client.m_aClan);
+				pChat->GameClient()->Foes()->AddFriend(Client.m_aName, Client.m_aClan);
 		}
 
 		Container.VSplitLeft(ActionSpacing, nullptr, &Container);

@@ -2268,7 +2268,7 @@ void CGameClient::OnNewSnapshot(bool DummySwapped)
 		m_aClients[i].m_Friend = !(i == m_Snap.m_LocalClientId || !m_Snap.m_apPlayerInfos[i] || !Friends()->IsFriend(m_aClients[i].m_aName, m_aClients[i].m_aClan, true));
 
 		// update foe state
-		m_aClients[i].m_Foe = !(i == m_Snap.m_LocalClientId || !m_Snap.m_apPlayerInfos[i] || !Foes()->IsFriend(m_aClients[i].m_aName, m_aClients[i].m_aClan, true));
+		m_aClients[i].m_Foe = !(i == m_Snap.m_LocalClientId || !m_Snap.m_apPlayerInfos[i] || (!Foes()->IsFriend(m_aClients[i].m_aName, m_aClients[i].m_aClan, true) && !m_RClient.MatchesFoeNamePart(m_aClients[i].m_aName)));
 	}
 
 	// check if we received all finish times

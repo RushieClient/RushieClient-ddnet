@@ -17,6 +17,8 @@
 #include <game/localization.h>
 #include <game/version.h>
 
+#include <algorithm>
+
 static constexpr const char *RCLIENT_INFO_URL = "https://updates.rushie.qzz.io/api/get/version?channel=" RCLIENT_UPDATE_CHANNEL;
 
 namespace ChatThings
@@ -223,6 +225,9 @@ void CRClient::OnConsoleInit()
 	Console()->Register("rc_message_filter_add_word", "s[word]", CFGFLAG_CLIENT, ConAddCensorWord, this, "Add word to censor list");
 	Console()->Register("rc_message_filter_remove_word", "s[word]", CFGFLAG_CLIENT, ConRemoveCensorWord, this, "Remove word from censor list");
 	Console()->Register("rc_message_filter_print_words", "", CFGFLAG_CLIENT, ConPrintCensorList, this, "Print censor list");
+	Console()->Register("rc_add_foe_part", "s[part]", CFGFLAG_CLIENT, ConAddFoePart, this, "Mute players whose name contains this text (ignoring case)");
+	Console()->Register("rc_remove_foe_part", "s[part]", CFGFLAG_CLIENT, ConRemoveFoePart, this, "Remove a muted name part");
+	Console()->Register("rc_foe_parts", "", CFGFLAG_CLIENT, ConFoeParts, this, "List muted name parts");
 	Console()->Register("rc_find_hours", "s[player] ?s[w]", CFGFLAG_CLIENT, ConPlayerFindHours, this, "Find hours");
 	Console()->Register("rc_find_time", "s[player] s[map] ?s[map1] ?s[map2] ?s[map3] ?s[map4] ?s[map5]", CFGFLAG_CLIENT, ConPlayerFindTime, this, "Find hours");
 	Console()->Register("rc_force_aspect", "", CFGFLAG_CLIENT, ConForceAspect, this, "Force aspect ratio(useless)");
@@ -324,6 +329,14 @@ void CRClient::ConfigSaveCallback(IConfigManager *pConfigManager, void *pUserDat
 	{
 		str_format(aBuf, sizeof(aBuf), "rc_message_filter_add_word %s", i.c_str());
 		pConfigManager->WriteLine(aBuf, ConfigDomain::RCLIENTCENSORLIST);
+	}
+	for(const auto &Part : pSelf->m_vFoeNameParts)
+	{
+		str_copy(aBuf, "rc_add_foe_part \"");
+		char *pDst = aBuf + str_length(aBuf);
+		str_escape(&pDst, Part.c_str(), aBuf + sizeof(aBuf) - 1);
+		str_append(aBuf, "\"");
+		pConfigManager->WriteLine(aBuf, ConfigDomain::RCLIENT);
 	}
 	for(ChatThings::STranslateLangs Item : pSelf->m_LatestLangsList)
 	{
@@ -2398,6 +2411,46 @@ bool CRClient::IsOtherTeamAlpha(int ClientId) const
 		return false;
 
 	return GameClient()->m_Teams.Team(ClientId) != GameClient()->m_Teams.Team(GameClient()->m_Snap.m_LocalClientId);
+}
+
+bool CRClient::MatchesFoeNamePart(const char *pName) const
+{
+	return std::ranges::any_of(m_vFoeNameParts, [pName](const std::string &Part) {
+		return str_utf8_find_nocase(pName, Part.c_str()) != nullptr;
+	});
+}
+
+std::vector<std::string>::iterator CRClient::FindFoeNamePart(const char *pPart)
+{
+	return std::ranges::find_if(m_vFoeNameParts, [pPart](const std::string &Part) {
+		return str_utf8_comp_nocase(Part.c_str(), pPart) == 0;
+	});
+}
+
+void CRClient::ConAddFoePart(IConsole::IResult *pResult, void *pUserData)
+{
+	auto *pSelf = static_cast<CRClient *>(pUserData);
+	const char *pPart = pResult->GetString(0);
+	if(pSelf->FindFoeNamePart(pPart) == pSelf->m_vFoeNameParts.end())
+		pSelf->m_vFoeNameParts.emplace_back(pPart);
+}
+
+void CRClient::ConRemoveFoePart(IConsole::IResult *pResult, void *pUserData)
+{
+	auto *pSelf = static_cast<CRClient *>(pUserData);
+	const auto It = pSelf->FindFoeNamePart(pResult->GetString(0));
+	if(It != pSelf->m_vFoeNameParts.end())
+		pSelf->m_vFoeNameParts.erase(It);
+}
+
+void CRClient::ConFoeParts(IConsole::IResult *pResult, void *pUserData)
+{
+	auto *pSelf = static_cast<CRClient *>(pUserData);
+	IConsole *pConsole = pSelf->Console();
+	if(pSelf->m_vFoeNameParts.empty())
+		pConsole->Print(IConsole::OUTPUT_LEVEL_STANDARD, "foes", "No muted name parts");
+	for(const auto &Part : pSelf->m_vFoeNameParts)
+		pConsole->Print(IConsole::OUTPUT_LEVEL_STANDARD, "foes", Part.c_str());
 }
 
 // Highlight Players

@@ -1416,19 +1416,20 @@ CUi::EPopupMenuFunctionResult CScoreboard::CScoreboardPopupContext::Render(void 
 		Container.VSplitLeft(ActionSpacing, nullptr, &Container);
 		Container.VSplitLeft(ActionSize, &Action, &Container);
 
-		if(pUi->DoButton_FontIcon(&pPopupContext->m_MuteAction, FontIcon::BAN, Client.m_Foe, &Action, BUTTONFLAG_LEFT, ActionCorners))
+		const bool IsExactFoe = pScoreboard->GameClient()->Foes()->IsFriend(Client.m_aName, Client.m_aClan, true);
+		if(pUi->DoButton_FontIcon(&pPopupContext->m_MuteAction, FontIcon::BAN, IsExactFoe, &Action, BUTTONFLAG_LEFT, ActionCorners))
 		{
-			if(Client.m_Foe)
-				pScoreboard->GameClient()->Client()->Foes()->RemoveFriend(Client.m_aName, Client.m_aClan);
+			if(IsExactFoe)
+				pScoreboard->GameClient()->Foes()->RemoveFriend(Client.m_aName, Client.m_aClan);
 			else
-				pScoreboard->GameClient()->Client()->Foes()->AddFriend(Client.m_aName, Client.m_aClan);
+				pScoreboard->GameClient()->Foes()->AddFriend(Client.m_aName, Client.m_aClan);
 		}
-		pScoreboard->Ui()->DoToolTip(&pPopupContext->m_MuteAction, &Action, Client.m_Foe ? Localize("Unmute") : Localize("Mute"));
+		pScoreboard->Ui()->DoToolTip(&pPopupContext->m_MuteAction, &Action, IsExactFoe ? Localize("Unmute") : Localize("Mute"));
 
 		Container.VSplitLeft(ActionSpacing, nullptr, &Container);
 		Container.VSplitLeft(ActionSize, &Action, &Container);
 
-		const char *EmoticonActionIcon = Client.m_EmoticonIgnore ? FontIcon::COMMENT_SLASH : FontIcon::COMMENT;
+		const char *EmoticonActionIcon = Client.m_EmoticonIgnore ? FontIcon::RC_FACE_MEH_BLANK : FontIcon::RC_FACE_SMILE;
 		if(pUi->DoButton_FontIcon(&pPopupContext->m_EmoticonAction, EmoticonActionIcon, Client.m_EmoticonIgnore, &Action, BUTTONFLAG_LEFT, ActionCorners))
 		{
 			Client.m_EmoticonIgnore ^= 1;

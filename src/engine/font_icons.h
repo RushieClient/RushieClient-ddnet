@@ -108,6 +108,8 @@ namespace FontIcon
 	inline const char *const RC_TWITCH = "\uF1E8";
 	inline const char *const RC_DISCORD = "\uF392";
 	inline const char *const RC_HEADPHONES = "\uF025";
+	inline const char *const RC_FACE_SMILE = "\uF118";
+	inline const char *const RC_FACE_MEH_BLANK = "\uF5A4";
 
 }
 

@@ -7,6 +7,9 @@
 #include <game/client/component.h>
 #include <game/client/components/chat.h>
 
+#include <string>
+#include <vector>
+
 namespace ChatThings
 {
 	struct STranslateLangs
@@ -155,6 +158,13 @@ class CRClient : public CComponent
 	std::vector<SFavoritesMaps> m_SFavoritesMaps;
 	static void ConAddFavoriteMap(IConsole::IResult *pResult, void *pUserData);
 	static void ConRemoveFavoriteMap(IConsole::IResult *pResult, void *pUserData);
+
+	// Mute by part nickname
+	std::vector<std::string> m_vFoeNameParts;
+	std::vector<std::string>::iterator FindFoeNamePart(const char *pPart);
+	static void ConAddFoePart(IConsole::IResult *pResult, void *pUserData);
+	static void ConRemoveFoePart(IConsole::IResult *pResult, void *pUserData);
+	static void ConFoeParts(IConsole::IResult *pResult, void *pUserData);
 
 public:
 	CRClient();
@@ -312,6 +322,9 @@ public:
 	void RemoveFavoriteMap(const char *MapName, int64_t Timestamp = -1);
 	void RemoveFavoriteMapByIndex(int Index);
 	bool IsMapFavorite(const char *MapName);
+
+	// Mute by part nickname
+	bool MatchesFoeNamePart(const char *pName) const;
 };
 
 #endif // GAME_CLIENT_COMPONENTS_RCLIENT_RCLIENT_H
