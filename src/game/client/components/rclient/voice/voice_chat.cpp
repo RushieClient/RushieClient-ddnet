@@ -8,6 +8,7 @@
 
 #include <engine/client.h>
 #include <engine/font_icons.h>
+#include <engine/serverbrowser.h>
 #include <engine/shared/config.h>
 #include <engine/textrender.h>
 
@@ -35,6 +36,22 @@
 #ifdef CONF_LIVEKIT
 #include <engine/shared/json.h>
 #include <engine/shared/jsonwriter.h>
+
+static bool IsLocalhostVoiceServer(const NETADDR &Address, const char *pServerName)
+{
+	if(str_comp_nocase(pServerName, "localhost") == 0)
+		return true;
+	if(Address.type & (NETTYPE_IPV4 | NETTYPE_WEBSOCKET_IPV4))
+		return Address.ip[0] == 127;
+	if(Address.type & (NETTYPE_IPV6 | NETTYPE_WEBSOCKET_IPV6))
+	{
+		constexpr unsigned char aLoopback[16] = {0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1};
+		constexpr unsigned char aIpv4MappedPrefix[12] = {0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0xff, 0xff};
+		return std::memcmp(Address.ip, aLoopback, sizeof(aLoopback)) == 0 ||
+		       (std::memcmp(Address.ip, aIpv4MappedPrefix, sizeof(aIpv4MappedPrefix)) == 0 && Address.ip[12] == 127);
+	}
+	return false;
+}
 
 static std::int64_t VoiceNowMs()
 {
@@ -162,6 +179,22 @@ void CRCVoiceChat::OnUpdate()
 			StopMicrophoneTest();
 	}
 
+	const NETADDR &ServerAddress = Client()->ServerAddress();
+	const CServerInfo &ServerInfo = Client()->ServerInfo();
+	const bool InGame = ServerAddress.type != NETTYPE_INVALID && Client()->State() == IClient::STATE_ONLINE;
+	const bool Localhost = InGame && IsLocalhostVoiceServer(ServerAddress, ServerInfo.m_aName);
+	if(Localhost)
+	{
+		const bool CloseSession = !m_MicrophoneTesting && !m_ResetPending && (m_Connected || m_Connecting);
+		if(m_ConnectPending || CloseSession)
+			SetLastError("voice chat is unavailable on localhost servers");
+		m_ConnectPending = false;
+		if(CloseSession)
+			ResetConnection();
+	}
+	// The display name can arrive after the client enters STATE_ONLINE.
+	const bool CanConnect = InGame && !Localhost && ServerInfo.m_aAddress[0] != '\0';
+
 	// Menu checkbox writes the config, console commands write the atomic.
 	if(Muted() != (g_Config.m_RcVoiceMuted != 0))
 	{
@@ -224,11 +257,8 @@ void CRCVoiceChat::OnUpdate()
 	UpdateMetadata();
 	UpdatePing();
 
-	const bool OnServer = Client()->ServerAddress().type != NETTYPE_INVALID;
-	const bool InGame = OnServer && Client()->State() == IClient::STATE_ONLINE;
-
 	// Server can change without leaving STATE_ONLINE, check once per second.
-	if(InGame && m_Connected && Client()->GlobalTime() >= m_NextRoomCheck)
+	if(CanConnect && m_Connected && Client()->GlobalTime() >= m_NextRoomCheck)
 	{
 		m_NextRoomCheck = Client()->GlobalTime() + 1.0f;
 		const std::string Room = RoomNameFromAddress();
@@ -243,7 +273,7 @@ void CRCVoiceChat::OnUpdate()
 
 	// Keep an explicit connect queued until cleanup and the cooldown finish,
 	// even when automatic connections are disabled.
-	if(m_ConnectPending && !m_Connected && !m_Connecting && !m_ResetPending && InGame &&
+	if(m_ConnectPending && !m_Connected && !m_Connecting && !m_ResetPending && CanConnect &&
 		LocalClientId() >= 0 && Client()->GlobalTime() >= m_NextPendingConnect)
 	{
 		m_ConnectPending = false;
@@ -251,7 +281,7 @@ void CRCVoiceChat::OnUpdate()
 	}
 
 	// Backoff, then stop after MAX_CONNECT_FAILURES.
-	if(InGame && g_Config.m_RcVoiceAutoConnect && !m_MicrophoneTesting && !m_Connected && !m_Connecting && !m_ResetPending && !m_ConnectPending && !m_ManualDisconnect &&
+	if(CanConnect && g_Config.m_RcVoiceAutoConnect && !m_MicrophoneTesting && !m_Connected && !m_Connecting && !m_ResetPending && !m_ConnectPending && !m_ManualDisconnect &&
 		m_ConnectFailures < MAX_CONNECT_FAILURES && Client()->GlobalTime() >= m_NextAutoConnect)
 	{
 		m_NextAutoConnect = Client()->GlobalTime() + VoiceLogic::NextAutoConnectDelay(m_ConnectFailures);
@@ -950,6 +980,14 @@ void CRCVoiceChat::ConnectInternal(bool Manual)
 		SetLastError("enable rc_voice_enable before connecting to voice chat");
 		return;
 	}
+	const NETADDR &ServerAddress = Client()->ServerAddress();
+	const CServerInfo &ServerInfo = Client()->ServerInfo();
+	if(Client()->State() == IClient::STATE_ONLINE && IsLocalhostVoiceServer(ServerAddress, ServerInfo.m_aName))
+	{
+		m_ConnectPending = false;
+		SetLastError("voice chat is unavailable on localhost servers");
+		return;
+	}
 	OnInit();
 	if(Manual)
 	{
@@ -987,11 +1025,18 @@ void CRCVoiceChat::ConnectInternal(bool Manual)
 		return;
 	}
 	const int LocalId = LocalClientId();
-	if(Client()->State() != IClient::STATE_ONLINE || Client()->ServerAddress().type == NETTYPE_INVALID ||
+	if(Client()->State() != IClient::STATE_ONLINE || ServerAddress.type == NETTYPE_INVALID ||
 		LocalId < 0 || LocalId >= MAX_CLIENTS)
 	{
 		++m_ConnectFailures;
 		SetLastError("not in game yet");
+		return;
+	}
+	if(ServerInfo.m_aAddress[0] == '\0')
+	{
+		m_ConnectPending = true;
+		m_NextPendingConnect = 0.0f;
+		SetLastError("");
 		return;
 	}
 
