@@ -30,7 +30,7 @@ jobs:
             package-file: "*-linux_x86_64.tar.xz"
           - name: macOS-latest
             os: macOS-latest
-            cmake-args: -G Ninja -DCMAKE_BUILD_TYPE=Release -DDISCORD=ON -DWEBSOCKETS=OFF -DPREFER_BUNDLED_LIBS=ON -DPRECOMPILE_HEADERS=OFF -DCMAKE_OSX_ARCHITECTURES="arm64;x86_64" -DCMAKE_OSX_DEPLOYMENT_TARGET=11.0 -DCMAKE_SYSTEM_IGNORE_PATH=/usr/lib -DCMAKE_FIND_FRAMEWORK=LAST
+            cmake-args: -G Ninja -DCMAKE_BUILD_TYPE=Release -DDISCORD=ON -DPREFER_BUNDLED_LIBS=ON -DCMAKE_OSX_DEPLOYMENT_TARGET=12.3
             cmake-args-release: -DIPO=ON
             cmake-init-env: CXXFLAGS=
             package-file: "*-macos.dmg"
@@ -98,7 +98,7 @@ jobs:
         run: |
           rustup default stable
           rustup update
-          rustup target add x86_64-apple-darwin aarch64-apple-darwin
+          rustup target add aarch64-apple-darwin
 
       - name: Install Vulkan SDK
         uses: humbletim/install-vulkan-sdk@v1.2
