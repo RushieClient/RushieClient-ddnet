@@ -255,6 +255,7 @@ void CRCVoiceChat::OnUpdate()
 
 	UpdateTalking();
 	UpdateMetadata();
+	UpdateDeafened();
 	UpdatePing();
 
 	// Server can change without leaving STATE_ONLINE, check once per second.
@@ -454,6 +455,7 @@ void CRCVoiceChat::RenderParticipantsOverlay()
 		int m_ClientId;
 		bool m_Muted;
 		bool m_Speaking;
+		bool m_Deafened;
 		vec2 m_Direction;
 		VoiceLogic::SOverlaySortKey m_SortKey;
 	};
@@ -480,7 +482,7 @@ void CRCVoiceChat::RenderParticipantsOverlay()
 		{
 			const bool HasPosition = Id >= 0 && Id < MAX_CLIENTS && GameClient()->m_aClients[Id].m_Active && GameClient()->m_Snap.m_aCharacters[Id].m_Active;
 			const vec2 Delta = HasPosition ? GameClient()->m_aClients[Id].m_RenderPos - Listener : vec2(0.0f, 0.0f);
-			vRows.push_back({Name, P.m_Identity, Id, Muted, Speaking, VoiceLogic::OverlayDirection(HasPosition, Delta),
+			vRows.push_back({Name, P.m_Identity, Id, Muted, Speaking, P.m_Deafened, VoiceLogic::OverlayDirection(HasPosition, Delta),
 				{Speaking, std::chrono::duration_cast<std::chrono::nanoseconds>(P.m_SpeakingStartedAt.time_since_epoch()).count(),
 					std::chrono::duration_cast<std::chrono::nanoseconds>(P.m_LastSoundUntil.time_since_epoch()).count(), Id}});
 		}
@@ -533,7 +535,13 @@ void CRCVoiceChat::RenderParticipantsOverlay()
 		CUIRect Rect{X, Y, Padding * 2.0f + IconsWidth + NameWidth, RowHeight - Scale};
 		if(!g_Config.m_RcVoiceOverlaySharedBackground)
 			Rect.Draw(BackgroundColor, IGraphics::CORNER_ALL, 3.0f * Scale);
-		const ColorRGBA Color = Row.m_Muted ? ColorRGBA(1.0f, 0.3f, 0.3f, 1.0f) : (Row.m_Speaking ? ColorRGBA(0.35f, 1.0f, 0.35f, 1.0f) : TextRender()->DefaultTextColor());
+		ColorRGBA Color = TextRender()->DefaultTextColor();
+		if(Row.m_Deafened)
+			Color = ColorRGBA(1.0f, 0.6f, 0.2f, 1.0f);
+		else if(Row.m_Muted)
+			Color = ColorRGBA(1.0f, 0.3f, 0.3f, 1.0f);
+		else if(Row.m_Speaking)
+			Color = ColorRGBA(0.35f, 1.0f, 0.35f, 1.0f);
 		float ContentX = X + Padding;
 		if(g_Config.m_RcVoiceOverlayDirection)
 		{
@@ -820,18 +828,26 @@ CRCVoiceChat::EPlayerVoiceState CRCVoiceChat::PlayerVoiceState(int ClientId) con
 		!m_Connected || m_Reconnecting || m_ResetPending || m_Cancelled)
 		return EPlayerVoiceState::DISCONNECTED;
 	if(ClientId == LocalClientId())
+	{
+		if(Deafened())
+			return EPlayerVoiceState::DEAFENED;
 		return Transmitting() ? EPlayerVoiceState::SPEAKING : EPlayerVoiceState::CONNECTED;
+	}
 	bool Connected = false;
+	bool Muted = false;
 	bool Speaking = false;
 	for(const auto &Participant : m_vParticipants)
 	{
 		if(ClientIdOf(Participant.m_Identity) != ClientId)
 			continue;
+		if(Participant.m_Deafened)
+			return EPlayerVoiceState::DEAFENED;
 		Connected = true;
-		if(UserSettings(DisplayNameOf(Participant, ClientId)).m_Muted)
-			return EPlayerVoiceState::MUTED;
+		Muted |= UserSettings(DisplayNameOf(Participant, ClientId)).m_Muted;
 		Speaking |= Participant.m_Speaking;
 	}
+	if(Muted)
+		return EPlayerVoiceState::MUTED;
 	if(Connected)
 		return Speaking ? EPlayerVoiceState::SPEAKING : EPlayerVoiceState::CONNECTED;
 #endif
@@ -1799,6 +1815,9 @@ void CRCVoiceChat::FinishReset()
 	m_MetadataClientId = -1;
 	m_MetadataRequestedClientId = -1;
 	m_MetadataRetry.Reset();
+	m_DeafenedNeedsRepublish = false;
+	m_PublishedDeafened = false;
+	m_DeafenedRetry.Reset();
 	m_StatsPingMs = -1;
 	m_NextStatsRequest = 0.0f;
 	m_LastPingUpdate = -1.0f;
@@ -1830,6 +1849,11 @@ void CRCVoiceChat::ReleaseSession()
 	if(m_MetadataThread.joinable())
 		m_MetadataThread.join();
 	m_MetadataBusy = false;
+	if(m_DeafenedUpdate.valid())
+	{
+		m_DeafenedUpdate.wait();
+		m_DeafenedUpdate = {};
+	}
 	{
 		std::lock_guard<std::mutex> Lock(m_MicLock);
 		if(m_pMicTrack)
@@ -1885,7 +1909,8 @@ void CRCVoiceChat::ResetConnection()
 		FinishReset();
 		return;
 	}
-	if(!m_pRoom && !m_EngineInitialized && !m_BuffersInitialized && !m_AudioThread.joinable() && !m_MetadataThread.joinable() && !m_StatsThread.joinable())
+	if(!m_pRoom && !m_EngineInitialized && !m_BuffersInitialized && !m_AudioThread.joinable() &&
+		!m_MetadataThread.joinable() && !m_DeafenedUpdate.valid() && !m_StatsThread.joinable())
 	{
 		FinishReset();
 		return;
@@ -1972,6 +1997,48 @@ void CRCVoiceChat::MetadataThread(int ClientId)
 	m_MetadataBusy = false;
 }
 
+void CRCVoiceChat::UpdateDeafened()
+{
+	if(!m_Connected || m_Cancelled || !m_pRoom || m_Reconnecting)
+		return;
+	if(m_DeafenedUpdate.valid() && m_DeafenedUpdate.wait_for(std::chrono::seconds(0)) != std::future_status::ready)
+		return;
+
+	const double Now = Client()->GlobalTime();
+	try
+	{
+		if(m_DeafenedUpdate.valid())
+		{
+			m_DeafenedUpdate.get();
+			m_PublishedDeafened = m_RequestedDeafened;
+			m_DeafenedRetry.Reset();
+		}
+		if(m_DeafenedNeedsRepublish.exchange(false))
+		{
+			m_PublishedDeafened.reset();
+			m_DeafenedRetry.Reset();
+		}
+
+		const bool IsDeafened = Deafened();
+		if(m_PublishedDeafened == IsDeafened || !m_DeafenedRetry.CanAttempt(IsDeafened, Now))
+			return;
+
+		m_RequestedDeafened = IsDeafened;
+		m_DeafenedUpdate = std::async(std::launch::async, [this, IsDeafened] {
+			auto pLocal = m_pRoom->localParticipant().lock();
+			if(!pLocal)
+				throw std::runtime_error("local voice participant is unavailable");
+			pLocal->setAttributes({{DEAFENED_ATTRIBUTE, IsDeafened ? "1" : "0"}});
+		});
+	}
+	catch(const std::exception &Ex)
+	{
+		m_PublishedDeafened.reset();
+		m_DeafenedRetry.OnFailure(m_RequestedDeafened, Now);
+		log_warn("voicechat", "could not publish incoming voice mute: %s", Ex.what());
+	}
+}
+
 void CRCVoiceChat::PushEvent(SEvent Event)
 {
 	std::lock_guard<std::mutex> Lock(m_EventLock);
@@ -1998,10 +2065,9 @@ void CRCVoiceChat::ProcessEvents()
 		{
 			auto It = std::find_if(m_vParticipants.begin(), m_vParticipants.end(),
 				[&](const SParticipant &P) { return P.m_Identity == Ev.m_Identity; });
-			if(It == m_vParticipants.end())
-				m_vParticipants.push_back({Ev.m_Identity, Ev.m_Name, false});
-			else
-				It->m_Name = Ev.m_Name;
+			SParticipant &Participant = It == m_vParticipants.end() ? m_vParticipants.emplace_back(Ev.m_Identity) : *It;
+			Participant.m_Name = Ev.m_Name;
+			Participant.m_Deafened = Ev.m_Deafened;
 			m_MClientIds[Ev.m_Identity] = VoiceLogic::ParseClientId(Ev.m_Metadata);
 			break;
 		}
@@ -2019,7 +2085,7 @@ void CRCVoiceChat::ProcessEvents()
 					continue;
 				if(std::none_of(m_vParticipants.begin(), m_vParticipants.end(),
 					   [&](const SParticipant &P) { return P.m_Identity == Identity; }))
-					m_vParticipants.push_back({Identity, {}, false});
+					m_vParticipants.emplace_back(Identity);
 			}
 			break;
 		case EEventType::Disconnected:

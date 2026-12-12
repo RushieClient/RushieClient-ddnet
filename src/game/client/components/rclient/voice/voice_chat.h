@@ -15,6 +15,7 @@
 #include <chrono>
 #include <memory>
 #include <mutex>
+#include <optional>
 #include <string>
 #include <thread>
 #include <unordered_map>
@@ -87,12 +88,14 @@ public:
 		CONNECTED,
 		MUTED,
 		SPEAKING,
+		DEAFENED,
 	};
 
 	struct SParticipant
 	{
 		std::string m_Identity;
 		std::string m_Name;
+		bool m_Deafened = false;
 		bool m_Talking = false;
 		bool m_Audible = false; // Playback is enabled and at least one track has nonzero gains.
 		int m_MuteReason = 0; // VoiceLogic::EMuteReason (before distance attenuation).
@@ -149,6 +152,8 @@ private:
 	void SetAudioError(const char *pError);
 
 #ifdef CONF_LIVEKIT
+	static constexpr const char *DEAFENED_ATTRIBUTE = "rushie.deafened";
+
 	enum class EEventType
 	{
 		ParticipantJoined,
@@ -165,6 +170,7 @@ private:
 		std::string m_Name;
 		std::vector<std::string> m_vIdentities;
 		std::string m_Metadata;
+		bool m_Deafened = false;
 	};
 
 	void PushEvent(SEvent Event);
@@ -187,6 +193,7 @@ private:
 	int LocalClientId() const;
 	void UpdateMetadata();
 	void MetadataThread(int ClientId);
+	void UpdateDeafened();
 
 	static constexpr int MAX_CONNECT_FAILURES = 3;
 
@@ -270,6 +277,9 @@ private:
 			Ev.m_Identity = Participant.identity();
 			Ev.m_Name = Participant.name();
 			Ev.m_Metadata = Participant.metadata();
+			const auto &Attributes = Participant.attributes();
+			const auto It = Attributes.find(DEAFENED_ATTRIBUTE);
+			Ev.m_Deafened = It != Attributes.end() && It->second == "1";
 			m_pVoice->PushEvent(std::move(Ev));
 		}
 
@@ -305,6 +315,8 @@ private:
 
 		void onConnectionStateChanged(livekit::Room &Room, const livekit::ConnectionStateChangedEvent &Event) override
 		{
+			if(Event.state == livekit::ConnectionState::Connected && m_pVoice->m_Reconnecting)
+				m_pVoice->m_DeafenedNeedsRepublish = true;
 			m_pVoice->m_Reconnecting = Event.state == livekit::ConnectionState::Reconnecting;
 			if(Event.state == livekit::ConnectionState::Reconnecting)
 			{
@@ -327,6 +339,7 @@ private:
 
 		void onReconnected(livekit::Room &Room, const livekit::ReconnectedEvent &Event) override
 		{
+			m_pVoice->m_DeafenedNeedsRepublish = true;
 			m_pVoice->m_Reconnecting = false;
 			SnapshotParticipants(Room);
 			dbg_msg("voicechat", "reconnected");
@@ -366,6 +379,13 @@ private:
 		}
 
 		void onParticipantMetadataChanged(livekit::Room &Room, const livekit::ParticipantMetadataChangedEvent &Event) override
+		{
+			SnapshotParticipants(Room);
+			if(Event.participant)
+				PushParticipant(*Event.participant);
+		}
+
+		void onParticipantAttributesChanged(livekit::Room &Room, const livekit::ParticipantAttributesChangedEvent &Event) override
 		{
 			SnapshotParticipants(Room);
 			if(Event.participant)
@@ -544,6 +564,12 @@ private:
 	std::atomic<bool> m_MetadataBusy{false};
 	int m_MetadataRequestedClientId = -1; // Game thread; result is read after joining the worker.
 	VoiceLogic::CMetadataRetry m_MetadataRetry;
+
+	std::future<void> m_DeafenedUpdate;
+	std::atomic<bool> m_DeafenedNeedsRepublish{false};
+	bool m_RequestedDeafened = false;
+	std::optional<bool> m_PublishedDeafened = false;
+	VoiceLogic::CMetadataRetry m_DeafenedRetry;
 	// When the current reconnect started, to give up on a stuck one.
 	std::atomic<float> m_ReconnectingSince{0.0f};
 

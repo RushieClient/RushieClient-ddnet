@@ -718,7 +718,9 @@ protected:
 		if(State == CRCVoiceChat::EPlayerVoiceState::DISCONNECTED)
 			return false;
 		m_Visible = true;
-		if(State == CRCVoiceChat::EPlayerVoiceState::MUTED)
+		if(State == CRCVoiceChat::EPlayerVoiceState::DEAFENED)
+			m_Color = ColorRGBA(1.0f, 0.6f, 0.2f, Data.m_Color.a);
+		else if(State == CRCVoiceChat::EPlayerVoiceState::MUTED)
 			m_Color = ColorRGBA(1.0f, 0.3f, 0.3f, Data.m_Color.a);
 		else if(State == CRCVoiceChat::EPlayerVoiceState::SPEAKING)
 			m_Color = ColorRGBA(0.35f, 1.0f, 0.35f, Data.m_Color.a);
