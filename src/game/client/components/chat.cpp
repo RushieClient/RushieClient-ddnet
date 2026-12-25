@@ -1907,6 +1907,7 @@ void CChat::SendChat(int Team, const char *pLine, bool LineTranslated)
 	}
 
 	// send chat message
+	char aFixedCommand[MAX_CHAT_LENGTH];
 	CNetMsg_Cl_Say Msg;
 	Msg.m_Team = Team;
 	if((str_startswith(pLine, ".") || str_startswith(pLine, "/")) && g_Config.m_RcCommandsFixLayout)
@@ -1926,9 +1927,8 @@ void CChat::SendChat(int Team, const char *pLine, bool LineTranslated)
 		}
 		if(HaveCommand)
 		{
-			char aBuf[256];
-			str_format(aBuf, sizeof(aBuf), "/%s", OnlyCommand);
-			Msg.m_pMessage = aBuf;
+			str_format(aFixedCommand, sizeof(aFixedCommand), "/%s", OnlyCommand);
+			Msg.m_pMessage = aFixedCommand;
 		}
 		else
 			Msg.m_pMessage = pLine;
