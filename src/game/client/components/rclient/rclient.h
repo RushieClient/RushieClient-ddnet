@@ -141,9 +141,6 @@ class CRClient : public CComponent
 	// Crash Client
 	static void ConCrashClientFunc(IConsole::IResult *pResult, void *pUserData);
 
-	// Send no translate
-	static void ConRcSayNoTranslate(IConsole::IResult *pResult, void *pUserData);
-
 	// Send Pos
 	static void ConRcSendMyPos(IConsole::IResult *pResult, void *pUserData);
 
@@ -197,18 +194,6 @@ public:
 
 	// Message Filter
 	const char *FilterMessage(const char *Message, bool IsChat = false, int ClientId = -1);
-
-	// Translate
-	class CLineTranslate
-	{
-	public:
-		CLineTranslate();
-		char m_aText[256];
-		int m_WorkId = -1; // 0-ChatSend
-		int m_JobIntVariable = -1;
-		std::shared_ptr<CTranslateResponse> m_pTranslateResponse;
-	};
-	void DoTranslateWork(CTranslateResponse &TranslatedClass, CLineTranslate &LineForTranslate);
 
 	// Version
 	std::shared_ptr<IHttpRequest> m_pRClientInfoTask = nullptr;
@@ -271,7 +256,7 @@ public:
 	void ChatCheckingMessages(CNetMsg_Sv_Chat *pMsg);
 
 	// Anti UnSpec
-	bool AntiUnSpec();
+	bool ChatDoAntiUnSpec(const char *pLine);
 	bool m_ConfirmUnSpec = false;
 
 	// Sorting players

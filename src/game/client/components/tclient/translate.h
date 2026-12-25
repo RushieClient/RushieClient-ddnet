@@ -3,8 +3,8 @@
 
 #include <game/client/component.h>
 #include <game/client/components/chat.h>
-#include <game/client/components/rclient/rclient.h>
 
+#include <array>
 #include <memory>
 #include <optional>
 #include <vector>
@@ -14,12 +14,25 @@ class CTranslate;
 class ITranslateBackend
 {
 public:
+	explicit ITranslateBackend(const char *pName) :
+		m_pName(pName) {}
 	virtual ~ITranslateBackend() = default;
 	virtual const char *EncodeTarget(const char *pTarget) const;
 	virtual bool CompareTargets(const char *pA, const char *pB) const;
-	virtual const char *Name() const = 0;
+	const char *Name() const { return m_pName; }
 	virtual std::optional<bool> Update(CTranslateResponse &Out) = 0;
+
+private:
+	const char *m_pName;
 };
+
+struct STranslateBackendInfo
+{
+	const char *m_pValue;
+	const char *m_pName;
+};
+
+extern const std::array<STranslateBackendInfo, 6> g_aTranslateBackends;
 
 class CTranslate : public CComponent
 {
@@ -27,13 +40,12 @@ class CTranslate : public CComponent
 	{
 	public:
 		std::unique_ptr<ITranslateBackend> m_pBackend = nullptr;
-		// For chat translations
 		CChat::CLine *m_pLine = nullptr;
 		std::shared_ptr<CTranslateResponse> m_pTranslateResponse = nullptr;
-		// For text translations
-		std::unique_ptr<CRClient::CLineTranslate> m_pLineTranslate = nullptr;
-		bool m_pIsTextTranslate = false;
-		char m_TextPrefix[64] = "";
+		bool m_IsOutgoing = false;
+		int m_OutgoingTeam = 0;
+		char m_aOutgoingOriginalText[MAX_CHAT_LENGTH] = "";
+		char m_aTextPrefix[MAX_CHAT_LENGTH] = "";
 	};
 	std::vector<CTranslateJob> m_vJobs;
 
@@ -45,13 +57,15 @@ public:
 
 	void OnConsoleInit() override;
 	void OnRender() override;
+	void OnReset() override { m_vJobs.clear(); }
 
 	void Translate(int Id, bool ShowProgress = true);
 	void Translate(const char *pName, bool ShowProgress = true);
 	void Translate(CChat::CLine &Line, bool ShowProgress = true);
 
 	void AutoTranslate(CChat::CLine &Line);
-	void TranslateSend(const char *Line, int WorkId, int JobIntVariable = -1);
+
+	bool ChatDoTranslateOutgoing(int Team, const char *pText);
 };
 
 #endif

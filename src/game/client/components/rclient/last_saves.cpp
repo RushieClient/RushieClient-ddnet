@@ -47,7 +47,7 @@ void CLastSaves::OnRender()
 		m_LookNextServerMsg = 5;
 		m_SavesMapCount = 0;
 		m_AppearAnim = 0.0f;
-		GameClient()->m_Chat.SendChat(0, "/load", true);
+		GameClient()->m_Chat.SendChat(0, "/load");
 		m_NeedSendMsg = false;
 		return;
 	}

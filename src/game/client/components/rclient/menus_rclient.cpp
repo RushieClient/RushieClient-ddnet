@@ -2502,7 +2502,7 @@ void CMenus::RenderSettingsRClientFavoritesMaps(CUIRect MainView)
 	const bool CanChangeMap = HasSelection && Client()->State() == IClient::STATE_ONLINE;
 	const std::string MapCommand = HasSelection ? "/map " + pSelectedMap->m_MapName : "";
 	if(DoButton_Menu(&s_MapButton, RCLocalize("Switch Map"), CanChangeMap ? 0 : -1, &Button))
-		GameClient()->m_Chat.SendChat(0, MapCommand.c_str(), true);
+		GameClient()->m_Chat.SendChat(0, MapCommand.c_str());
 	Details.HSplitTop(MarginSmall, nullptr, &Details);
 	Details.HSplitTop(24.0f, &Button, &Details);
 	if(DoButton_Menu(&s_CopyMapButton, RCLocalize("Copy Map"), HasSelection ? 0 : -1, &Button))
