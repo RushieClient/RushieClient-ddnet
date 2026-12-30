@@ -666,7 +666,7 @@ if(LIVEKIT AND MINGW)
   message(STATUS "Voice chat (LiveKit) disabled with MinGW: the bundled SDK requires MSVC")
   set(LIVEKIT OFF)
 endif()
-if(LIVEKIT AND MSVC AND CMAKE_BUILD_TYPE STREQUAL "Debug")
+if(LIVEKIT AND CMAKE_BUILD_TYPE STREQUAL "Debug")
   # livekit.dll links the release CRT, Debug builds use /MTd. The debug CRT changes
   # std::string/std::vector layout and Room::connect() takes them by value.
   message(STATUS "Voice chat (LiveKit) disabled in Debug builds, use Release or RelWithDebInfo")
