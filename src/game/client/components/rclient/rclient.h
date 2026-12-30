@@ -163,6 +163,11 @@ class CRClient : public CComponent
 	static void ConRemoveFoePart(IConsole::IResult *pResult, void *pUserData);
 	static void ConFoeParts(IConsole::IResult *pResult, void *pUserData);
 
+	// Highlight players
+	static void ConHighlightPlayerAdd(IConsole::IResult *pResult, void *pUserData);
+	static void ConHighlightPlayerRemove(IConsole::IResult *pResult, void *pUserData);
+	static void ConHighlightPlayerList(IConsole::IResult *pResult, void *pUserData);
+
 public:
 	CRClient();
 	int Sizeof() const override { return sizeof(*this); }

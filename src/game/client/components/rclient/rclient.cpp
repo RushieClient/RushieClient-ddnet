@@ -246,6 +246,9 @@ void CRClient::OnConsoleInit()
 	Console()->Register("rc_send_my_pos", "", CFGFLAG_CLIENT, ConRcSendMyPos, this, "Sends your pos in chat");
 	Console()->Register("rc_add_favorite_map", "s[mapname] ?s[mappernick] ?s[community] ?i[timestamp]", CFGFLAG_CLIENT, ConAddFavoriteMap, this, "Add map in favorites");
 	Console()->Register("rc_remove_favorite_map", "s[mapname]", CFGFLAG_CLIENT, ConRemoveFavoriteMap, this, "Remove map from favorites");
+	Console()->Register("rc_highlight_chat_add", "s[playername]", CFGFLAG_CLIENT, ConHighlightPlayerAdd, this, "");
+	Console()->Register("rc_highlight_chat_remove", "s[playername]", CFGFLAG_CLIENT, ConHighlightPlayerRemove, this, "");
+	Console()->Register("rc_highlight_chat_list", "", CFGFLAG_CLIENT, ConHighlightPlayerList, this, "");
 	Console()->Chain("rc_message_filter_mode", ConchainResetCensorListCache, this);
 	Console()->Chain("rc_message_filter_multiply_change_word_on_full_match", ConchainResetCensorListCache, this);
 	Console()->Chain("rc_message_filter_word_on_full_match", ConchainResetCensorListCache, this);
@@ -345,6 +348,11 @@ void CRClient::ConfigSaveCallback(IConfigManager *pConfigManager, void *pUserDat
 	for(const SFavoritesMaps &MMap : pSelf->m_SFavoritesMaps)
 	{
 		str_format(aBuf, sizeof(aBuf), "rc_add_favorite_map \"%s\" \"%s\" \"%s\" %s", MMap.m_MapName.c_str(), MMap.m_MapperNickname.c_str(), MMap.m_Community.c_str(), std::to_string(MMap.m_FavoriteTime).c_str());
+		pConfigManager->WriteLine(aBuf, ConfigDomain::RCLIENT);
+	}
+	for(const std::string &i : pSelf->m_HighLightPlayersList)
+	{
+		str_format(aBuf, sizeof(aBuf), "rc_highlight_chat_add %s", i.c_str());
 		pConfigManager->WriteLine(aBuf, ConfigDomain::RCLIENT);
 	}
 }
@@ -2458,6 +2466,33 @@ void CRClient::RemoveHighlightPlayer(const char *PlayerName)
 void CRClient::ResetHighlightPlayer()
 {
 	m_HighLightPlayersList.clear();
+}
+
+void CRClient::ConHighlightPlayerAdd(IConsole::IResult *pResult, void *pUserData)
+{
+	auto *pSelf = static_cast<CRClient *>(pUserData);
+	const char *pPlayerNickname = pResult->GetString(0);
+	pSelf->AddHighlightPlayer(pPlayerNickname);
+}
+
+void CRClient::ConHighlightPlayerRemove(IConsole::IResult *pResult, void *pUserData)
+{
+	auto *pSelf = static_cast<CRClient *>(pUserData);
+	const char *pPlayerNickname = pResult->GetString(0);
+	pSelf->RemoveHighlightPlayer(pPlayerNickname);
+}
+
+void CRClient::ConHighlightPlayerList(IConsole::IResult *pResult, void *pUserData)
+{
+	auto *pSelf = static_cast<CRClient *>(pUserData);
+	std::string AllWords;
+	for(size_t i = 0; i < pSelf->m_HighLightPlayersList.size(); i++)
+	{
+		if(i != 0)
+			AllWords.append(", ");
+		AllWords.append(pSelf->m_HighLightPlayersList[i]);
+	}
+	FastPrint(pSelf->GameClient(), "All players", "%s", AllWords.c_str());
 }
 
 // DuckDuckGo vqd parse
