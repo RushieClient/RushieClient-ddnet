@@ -1458,7 +1458,7 @@ void CMenus::RenderSettingsRClientSettings(CUIRect MainView)
 	DoButton_CheckBoxAutoVMarginAndSet(&g_Config.m_RcVoiceEnable, RCLocalize("Enable voice chat", "RClient"), &g_Config.m_RcVoiceEnable, &Column, LineSize);
 	// Keep connection and player controls at the same position on every tab.
 	const float VoiceTabContentHeight = MarginSmall + std::max({
-		TabHeightCheckBox(8) + TabHeightRadioMenu(2) + TabHeightLine(2) + MarginSmall,
+		TabHeightCheckBox(9) + TabHeightRadioMenu(2) + TabHeightLine(2) + MarginSmall,
 		TabHeightLine(4) + TabHeightCheckBox(3) + TabHeightRadioMenu() + TabHeightKeyReader(),
 		TabHeightLine() + TabHeightKeyReader(2),
 		TabHeightLine(11) + TabHeightRadioMenu() + MarginSmall + 14.0f,
@@ -1567,6 +1567,7 @@ void CMenus::RenderSettingsRClientSettings(CUIRect MainView)
 			else if(SubTab == 1)
 			{
 				DoButton_CheckBoxAutoVMarginAndSet(&g_Config.m_RcNamePlatesVoice, RCLocalize("Show voice headphones in nameplates", "RClient"), &g_Config.m_RcNamePlatesVoice, &Column, LineSize);
+				DoButton_CheckBoxAutoVMarginAndSet(&g_Config.m_RcScoreboardVoice, RCLocalize("Show voice headphones in scoreboard", "RClient"), &g_Config.m_RcScoreboardVoice, &Column, LineSize);
 				DoButton_CheckBoxAutoVMarginAndSet(&g_Config.m_RcVoiceIndicator, RCLocalize("Show voice indicator", "RClient"), &g_Config.m_RcVoiceIndicator, &Column, LineSize);
 				if(g_Config.m_RcVoiceIndicator)
 				{

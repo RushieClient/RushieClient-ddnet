@@ -138,6 +138,7 @@ void CScoreboard::ResetTexts()
 		Player.m_Score.Reset(TextRender());
 		Player.m_ScoreMillis.Reset(TextRender());
 		Player.m_Name.Reset(TextRender());
+		Player.m_VoiceMark.Reset(TextRender());
 		Player.m_FriendMark.Reset(TextRender());
 		Player.m_MuteMark.Reset(TextRender());
 		Player.m_ReadyMark.Reset(TextRender());
@@ -882,6 +883,27 @@ void CScoreboard::RenderScoreboard(CUIRect Scoreboard, int Team, int CountStart,
 				float NameTextOffset = NameOffset;
 
 				// RClient custom clients
+				if(g_Config.m_RcScoreboardVoice && GameClient()->m_RcVoiceChat.Connected())
+				{
+					using EVoiceState = CRCVoiceChat::EPlayerVoiceState;
+					const auto VoiceState = GameClient()->m_RcVoiceChat.PlayerVoiceState(pInfo->m_ClientId);
+					TextRender()->SetFontPreset(EFontPreset::ICON_FONT);
+					Player.m_VoiceMark.Update(TextRender(), FontIcon::RC_HEADPHONES, FontSize);
+					TextRender()->SetFontPreset(EFontPreset::DEFAULT_FONT);
+					if(VoiceState != EVoiceState::DISCONNECTED)
+					{
+						ColorRGBA Color = TextColor;
+						if(VoiceState == EVoiceState::DEAFENED)
+							Color = ColorRGBA(1.0f, 0.6f, 0.2f, TextColor.a);
+						else if(VoiceState == EVoiceState::MUTED)
+							Color = ColorRGBA(1.0f, 0.3f, 0.3f, TextColor.a);
+						else if(VoiceState == EVoiceState::SPEAKING)
+							Color = ColorRGBA(0.35f, 1.0f, 0.35f, TextColor.a);
+						Player.m_VoiceMark.Render(TextRender(), vec2(NameTextOffset, TextY), Color);
+					}
+					NameTextOffset += Player.m_VoiceMark.Width();
+				}
+
 				if(g_Config.m_RcCustomClientsInScoreboard && g_Config.m_RcCustomClientsCollectClientType)
 				{
 					int Type = ClientData.m_CustomClient;
@@ -1141,6 +1163,7 @@ void CScoreboard::OnRender()
 	const int NumPlayers = Teams ? std::max(aTeamSize[TEAM_RED], aTeamSize[TEAM_BLUE]) : aTeamSize[TEAM_RED];
 
 	const float AddScoreboardWidthRClient = (g_Config.m_RcCustomClientsInScoreboard && g_Config.m_RcCustomClientsCollectClientType ? 12.0f : 0.0f) +
+		(g_Config.m_RcScoreboardVoice && GameClient()->m_RcVoiceChat.Connected() ? 12.0f : 0.0f) +
 		(g_Config.m_RcShowHeartInScoreboard ? 12.0f : 0.0f);
 	const float ScoreboardWidth = (!Teams && NumPlayers <= 16 ? ScoreboardSmallWidth : 750.0f) + (!Teams && NumPlayers <= 16 ? AddScoreboardWidthRClient : (AddScoreboardWidthRClient * 2));
 

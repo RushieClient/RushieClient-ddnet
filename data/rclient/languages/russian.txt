@@ -1268,6 +1268,10 @@ Show voice headphones
 == Показывать значок наушников войсчата
 
 [RClient]
+Show voice headphones in scoreboard
+== Показывать наушники войсчата в табло
+
+[RClient]
 Wake up
 == 
 
