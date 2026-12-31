@@ -617,7 +617,7 @@ void CScoreboard::RenderScoreboard(CUIRect Scoreboard, int Team, int CountStart,
 	m_HeadlineClan.Update(TextRender(), Localize("Clan"), HeadlineFontsize);
 	m_HeadlinePing.Update(TextRender(), Localize("Ping"), HeadlineFontsize);
 	m_HeadlineScore.Render(TextRender(), vec2(ScoreOffset + ScoreLength - m_HeadlineScore.Width(), HeadlineY), HeadlineColor);
-	m_HeadlineName.Render(TextRender(), vec2(NameOffset, HeadlineY), HeadlineColor);
+	m_HeadlineName.Render(TextRender(), vec2(NameOffset + FontSize * 2.0f, HeadlineY), HeadlineColor);
 	m_HeadlineClan.Render(TextRender(), vec2(ClanOffset + (ClanLength - m_HeadlineClan.Width()) / 2.0f, HeadlineY), HeadlineColor);
 	m_HeadlinePing.Render(TextRender(), vec2(PingOffset + PingLength - m_HeadlinePing.Width(), HeadlineY), HeadlineColor);
 
@@ -885,7 +885,7 @@ void CScoreboard::RenderScoreboard(CUIRect Scoreboard, int Team, int CountStart,
 				if(g_Config.m_RcCustomClientsInScoreboard && g_Config.m_RcCustomClientsCollectClientType)
 				{
 					int Type = ClientData.m_CustomClient;
-					const float IconSize = FontSize * g_Config.m_RcCustomClientsInScoreboardSize / 50.0f;
+					const float IconSize = FontSize;
 					if(Type != 0)
 					{
 						int MTexture = 0;
@@ -1140,7 +1140,9 @@ void CScoreboard::OnRender()
 	const auto &aTeamSize = GameClient()->m_Snap.m_aTeamSize;
 	const int NumPlayers = Teams ? std::max(aTeamSize[TEAM_RED], aTeamSize[TEAM_BLUE]) : aTeamSize[TEAM_RED];
 
-	const float ScoreboardWidth = !Teams && NumPlayers <= 16 ? ScoreboardSmallWidth : 750.0f;
+	const float AddScoreboardWidthRClient = (g_Config.m_RcCustomClientsInScoreboard && g_Config.m_RcCustomClientsCollectClientType ? 12.0f : 0.0f) +
+		(g_Config.m_RcShowHeartInScoreboard ? 12.0f : 0.0f);
+	const float ScoreboardWidth = (!Teams && NumPlayers <= 16 ? ScoreboardSmallWidth : 750.0f) + (!Teams && NumPlayers <= 16 ? AddScoreboardWidthRClient : (AddScoreboardWidthRClient * 2));
 
 	CUIRect Scoreboard = {(Screen.w - ScoreboardWidth) / 2.0f, 75.0f, ScoreboardWidth, 355.0f + TitleHeight};
 	CScoreboardRenderState RenderState{};
